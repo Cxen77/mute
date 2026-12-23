@@ -104,6 +104,21 @@ def _iou(a: np.ndarray, b: np.ndarray) -> float:
     return overlap / (float(a[2] * a[3] + b[2] * b[3]) - overlap)
 
 
+def match_faces(before: list[Face], now: list[Face]) -> list[tuple[int, int]]:
+    """Pairs (index in before, index in now) that are the same face, judged by position and size."""
+    pairs = []
+    for b, old in enumerate(before):
+        for n, new in enumerate(now):
+            distance = float(np.linalg.norm(old.center - new.center)) / max(old.box[2], new.box[2])
+            if distance < 0.8 and 0.5 < new.box[2] / old.box[2] < 2:
+                pairs.append((distance - _iou(old.box, new.box), b, n))
+    matched: list[tuple[int, int]] = []
+    for _, b, n in sorted(pairs):
+        if all(b != x and n != y for x, y in matched):
+            matched.append((b, n))
+    return matched
+
+
 class Tracker:
     """Joins faces across frames by position. It follows places, it does not recognise people."""
 
@@ -111,25 +126,11 @@ class Tracker:
         self.tracks: list[Track] = []
 
     def update(self, index: int, faces: list[Face]) -> None:
-        pairs = []
-        for t, track in enumerate(self.tracks):
-            last = track.last
-            for f, face in enumerate(faces):
-                size = max(last.box[2], face.box[2])
-                distance = float(np.linalg.norm(last.center - face.center)) / size
-                ratio = face.box[2] / last.box[2]
-                if distance < 0.8 and 0.5 < ratio < 2:
-                    pairs.append((distance - _iou(last.box, face.box), t, f))
-        used_tracks, used_faces = set(), set()
-        for _, t, f in sorted(pairs):
-            if t not in used_tracks and f not in used_faces:
-                self.tracks[t].faces[index] = faces[f]
-                used_tracks.add(t)
-                used_faces.add(f)
-        for f, face in enumerate(faces):
-            if f not in used_faces:
-                self.tracks.append(Track({index: face}))
-
+        pairs = match_faces([track.last for track in self.tracks], faces)
+        for t, f in pairs:
+            self.tracks[t].faces[index] = faces[f]
+        matched = {f for _, f in pairs}
+        self.tracks += [Track({index: face}) for f, face in enumerate(faces) if f not in matched]
     def people(self, frame_count: int) -> list[Track]:
         """The most visible faces, ordered left to right by where they first appear."""
         solid = [t for t in self.tracks if len(t.faces) >= MIN_PRESENCE * frame_count]

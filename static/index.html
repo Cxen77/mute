@@ -14,7 +14,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--face); }
-  header, #open, #progress, #transport, .bar-title, #strips, footer, #mix-error { max-width: 1240px; margin-inline: auto; padding-inline: 28px; }
+  header, #open, #progress, #transport, #live-bar, .bar-title, #strips, footer, #mix-error { max-width: 1240px; margin-inline: auto; padding-inline: 28px; }
   header { display: flex; align-items: center; height: 64px; }
   h1 { font-size: 24px; font-weight: 700; margin: 0; }
   header button { margin-left: auto; }
@@ -33,6 +33,8 @@
   #open .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
   #open button { padding: 13px 24px; }
   #chosen { color: var(--dim); overflow-wrap: anywhere; }
+  #open .live { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); max-width: 640px; }
+  #open .live p { margin: 0 0 18px; }
   #open.over h2 { color: var(--dim); }
   #open p.error { color: var(--stop); margin: 24px 0 0; }
 
@@ -50,8 +52,9 @@
   #stage { position: relative; background: #000; height: min(44vh, calc(100vw * var(--ratio, .5))); }
   #stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #transport { display: flex; align-items: center; gap: 20px; padding-block: 16px; }
+  #transport, #live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-block: 16px; }
   #play { width: 92px; }
+  #live-status { color: var(--dim); font-variant-numeric: tabular-nums; }
   #time { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
 
   .bar-title { display: flex; align-items: center; gap: 20px; padding-block: 6px 12px; }
@@ -94,7 +97,7 @@
   .fader input { position: relative; display: block; }
   footer { color: var(--dim); font-size: 14px; padding-block: 18px 40px; }
   @media (max-width: 760px) {
-    header, #open, #progress, #transport, .bar-title, #strips, footer, #mix-error { padding-inline: 16px; }
+    header, #open, #progress, #transport, #live-bar, .bar-title, #strips, footer, #mix-error { padding-inline: 16px; }
     .strip { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; column-gap: 16px; }
     .lane { grid-column: 1 / -1; grid-row: 2; }
     .buttons { grid-column: 1 / -1; }
@@ -115,12 +118,16 @@
 
   <section id="open">
     <h2>Turn people up, down or off</h2>
-    <p>Open a video where 2 or 3 people talk at once, with their mouths visible. You get a volume fader for each voice. The video stays on this computer.</p>
+    <p>Open a video where 2 or 3 people talk at once, or go live. Everyone whose mouth is visible gets a volume fader. Picture and sound stay on this computer.</p>
     <input type="file" id="file" accept="video/*,.mkv" hidden>
     <div class="row">
       <button id="choose">Choose video</button>
       <button id="process" class="primary" disabled>Process</button>
       <span id="chosen">or drop a file here</span>
+    </div>
+    <div class="live">
+      <p>Go live with your camera, or share a meeting that is open in a browser tab.</p>
+      <div class="row"><button id="live-camera">Go live with camera</button><button id="live-tab">Go live with meeting tab</button></div>
     </div>
     <p class="error" id="open-error" role="alert" hidden></p>
   </section>
@@ -137,6 +144,11 @@
       <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position">
       <span id="time">0:00.0 / 0:00.0</span>
     </div>
+    <div id="live-bar" hidden>
+      <button id="live-stop" class="primary">Stop</button>
+      <button id="live-keep">Stop and open in mixer</button>
+      <span id="live-status" role="status"></span>
+    </div>
     <div class="bar-title"><h2>Mute mixer</h2><span id="readout"></span><button id="export">Export mix WAV</button></div>
     <div id="strips"></div>
     <p class="error" id="mix-error" role="alert" hidden></p>
@@ -148,7 +160,7 @@
 const $ = (id) => document.getElementById(id);
 const COLORS = ['#f5b53d', '#58b9e8', '#f2849e', '#d9d2c3'];
 const RATE = 16000;
-let file = null, job = null, people = [], result = null;
+let file = null, job = null, people = [], result = null, live = null;
 
 // ---------- open and process ----------
 function choose(f) {
@@ -171,7 +183,9 @@ $('another').onclick = () => { stop(); show('open'); };
 
 function show(name) {
   for (const id of ['open', 'progress', 'mixer']) $(id).hidden = id !== name;
-  $('another').hidden = name !== 'mixer';
+  $('another').hidden = name !== 'mixer' || !!live;
+  $('transport').hidden = $('export').hidden = $('video').hidden = !!live;
+  $('live-bar').hidden = !live;
 }
 function fail(text) { $('open-error').textContent = text; $('open-error').hidden = false; show('open'); }
 
@@ -183,19 +197,23 @@ async function start() {
     const sent = await fetch('/api/jobs?filename=' + encodeURIComponent(file.name), { method: 'POST', body: file });
     const reply = await sent.json();
     if (!sent.ok) return fail(reply.detail);
-    job = reply.id;
-    for (;;) {
-      const status = await (await fetch('/api/jobs/' + job)).json();
-      if (status.state === 'failed') return fail(status.error);
-      if (status.state === 'done') { result = status.result; break; }
-      drawSteps(status);
-      if (status.elapsed !== undefined) $('elapsed').textContent = `${status.text}. ${Math.round(status.elapsed)} s so far.`;
-      await new Promise((r) => setTimeout(r, 400));
-    }
-    await openMixer();
+    await finishJob(reply.id);
   } catch (e) {
     fail(e instanceof TypeError ? 'The Mute server is not answering. Check that app.py is still running.' : String(e.message || e));
   }
+}
+
+async function finishJob(id) {
+  job = id;
+  for (;;) {
+    const status = await (await fetch('/api/jobs/' + job)).json();
+    if (status.state === 'failed') return fail(status.error);
+    if (status.state === 'done') { result = status.result; break; }
+    drawSteps(status);
+    if (status.elapsed !== undefined) $('elapsed').textContent = `${status.text}. ${Math.round(status.elapsed)} s so far.`;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  await openMixer();
 }
 
 function drawSteps({ stage, fraction }) {
@@ -224,13 +242,17 @@ function softClip(x) {
   const a = Math.abs(x);
   return a <= KNEE ? x : Math.sign(x) * (KNEE + (1 - KNEE) * Math.tanh((a - KNEE) / (1 - KNEE)));
 }
-function buildGraph(ctx, buffers, gains) {
+function buildOutput(ctx) {
   // A WaveShaper only accepts -1..1, so the sum is scaled down first and the curve covers +-CLIP_RANGE.
   const curve = new Float32Array(65537);
   for (let i = 0; i < curve.length; i++) curve[i] = softClip((i / 32768 - 1) * CLIP_RANGE);
   const scale = new GainNode(ctx, { gain: 1 / CLIP_RANGE });
   const shaper = new WaveShaperNode(ctx, { curve });
   scale.connect(shaper).connect(ctx.destination);
+  return scale;
+}
+function buildGraph(ctx, buffers, gains) {
+  const scale = buildOutput(ctx);
   return buffers.map((_, i) => { const g = new GainNode(ctx, { gain: gains[i] }); g.connect(scale); return g; });
 }
 const currentGains = () => {
@@ -282,7 +304,7 @@ function seek(t) {
 $('play').onclick = () => playing ? stop() : play();
 $('seek').oninput = () => seek(+$('seek').value);
 addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !$('mixer').hidden && !/^(INPUT|BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); }
+  if (e.code === 'Space' && !live && !$('mixer').hidden && !/^(INPUT|BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); }
 });
 
 // ---------- mixer ----------
@@ -324,7 +346,9 @@ function strip(p, i) {
   q('.volume').oninput = (e) => { p.volume = e.target.value / 100; update(); };
   q('.solo').onclick = () => { p.solo = !p.solo; update(); };
   q('.mute').onclick = () => { p.mute = !p.mute; update(); };
-  q('.wave').onclick = (e) => seek(e.offsetX / e.target.clientWidth * duration());
+  if (!live) q('.wave').onclick = (e) => seek(e.offsetX / e.target.clientWidth * duration());
+  q('.volume').value = p.volume * 100;
+  q('.save').hidden = !!live;
   p.el = el; p.canvas = q('.wave');
   return el;
 }
@@ -386,12 +410,14 @@ function drawWave(p) {
     }
   };
 }
-addEventListener('resize', () => { if (!$('mixer').hidden) people.forEach(drawWave); });
+addEventListener('resize', () => { if (!$('mixer').hidden && !live) people.forEach(drawWave); });
 
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 function frame() {
   requestAnimationFrame(frame);
-  if ($('mixer').hidden || !people.length) return;
+  if ($('mixer').hidden) return;
+  if (live) return drawLive();
+  if (!people.length) return;
   if (playing && now() >= duration()) { stop(); position = duration(); }
   const t = now(), video = $('video'), gains = currentGains();
   // The audio clock is the master; the picture is pulled back if it drifts by more than two frames.
@@ -400,26 +426,265 @@ function frame() {
   $('time').textContent = `${clock(t)} / ${clock(duration())}`;
   $('seek').style.setProperty('--fill', t / duration() * 100 + '%');
   for (const p of people) if (p.paint && p.painted !== t) { p.paint(t / duration()); p.painted = t; }
-  drawBoxes(t, gains);
+  const index = Math.min(result.frames - 1, Math.floor(t * result.fps));
+  drawBoxes(result.width, result.height, gains, (p) => p.boxes[index]);
 }
-function drawBoxes(t, gains) {
+function drawBoxes(width, height, gains, boxOf, picture) {
   const c = $('overlay'), dpr = devicePixelRatio;
   if (c.width !== c.clientWidth * dpr || c.height !== c.clientHeight * dpr) { c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; }
-  const g = c.getContext('2d'), s = Math.min(c.width / result.width, c.height / result.height);
-  const dx = (c.width - result.width * s) / 2, dy = (c.height - result.height * s) / 2;
+  const g = c.getContext('2d'), s = Math.min(c.width / width, c.height / height);
+  const dx = (c.width - width * s) / 2, dy = (c.height - height * s) / 2;
   g.clearRect(0, 0, c.width, c.height);
   g.font = `600 ${15 * dpr}px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif`;
-  const index = Math.min(result.frames - 1, Math.floor(t * result.fps));
+  if (picture) g.drawImage(picture, dx, dy, width * s, height * s);
   people.forEach((p, i) => {
-    const [x, y, w, h] = p.boxes[index];
+    const box = boxOf(p);
+    if (!box) return;
+    const [x, y, w, h] = box;
     const left = dx + x * s, top = dy + y * s;
     g.globalAlpha = gains[i] ? 1 : 0.35;
     g.strokeStyle = g.fillStyle = p.color; g.lineWidth = 2.5 * dpr;
     g.strokeRect(left, top, w * s, h * s);
-    const width = g.measureText(p.name).width + 12 * dpr, label = Math.max(0, top - 22 * dpr);
-    g.fillRect(left - 1.25 * dpr, label, width, 22 * dpr);
+    const tag = g.measureText(p.name).width + 12 * dpr, label = Math.max(0, top - 22 * dpr);
+    g.fillRect(left - 1.25 * dpr, label, tag, 22 * dpr);
     g.fillStyle = '#121212'; g.fillText(p.name, left + 5 * dpr, label + 16 * dpr);
   });
+}
+
+// ---------- live ----------
+// Every 40 ms: one block of sound plus the picture showing at that moment goes to the server.
+// About 0.8 s later the separated voices come back, and are played together with the matching picture.
+const BLOCK = 640, SPARE = 0.12, WAVE_FRAMES = 250;
+const WORKLET = `registerProcessor('blocks', class extends AudioWorkletProcessor {
+  constructor() { super(); this.block = new Float32Array(${BLOCK}); this.used = 0; }
+  process([input]) {
+    const n = input.length ? input[0].length : 128;
+    for (let i = 0; i < n; i++) {
+      let x = 0;
+      for (const channel of input) x += channel[i] / input.length;
+      this.block[this.used++] = x;
+      if (this.used === ${BLOCK}) { this.port.postMessage(this.block, [this.block.buffer]); this.block = new Float32Array(${BLOCK}); this.used = 0; }
+    }
+    return true;
+  }
+});`;
+// JPEG encoding runs in a worker: on the page itself the browser may delay it by seconds.
+const ENCODER = `let canvas, pen;
+onmessage = async ({ data: { sound, picture } }) => {
+  if (!canvas || canvas.width !== picture.width || canvas.height !== picture.height) {
+    canvas = new OffscreenCanvas(picture.width, picture.height);
+    pen = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  }
+  pen.drawImage(picture, 0, 0);
+  picture.close();
+  const jpeg = canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+  waiting = waiting.then(async () => { const all = await new Blob([sound, await jpeg]).arrayBuffer(); postMessage(all, [all]); });
+};
+let waiting = Promise.resolve();`;
+const PLAIN = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+
+$('live-camera').onclick = () => goLive(() => navigator.mediaDevices.getUserMedia({
+  video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: PLAIN }), 'camera');
+$('live-tab').onclick = () => goLive(() => navigator.mediaDevices.getDisplayMedia({
+  video: { displaySurface: 'browser', frameRate: { ideal: 30 } }, audio: { ...PLAIN, suppressLocalAudioPlayback: true },
+  selfBrowserSurface: 'exclude' }), 'tab');
+$('live-stop').onclick = () => endLive('stop');
+$('live-keep').onclick = () => endLive('keep');
+
+async function goLive(getStream, source) {
+  $('open-error').hidden = true;
+  let stream;
+  try {
+    stream = await getStream();
+  } catch (e) {
+    return fail(e.name === 'NotAllowedError' ? 'Permission was not given, so live mode did not start.'
+      : e.name === 'NotFoundError' ? 'No camera or microphone was found.'
+      : 'Live mode could not start here. Open Mute in Chrome or Edge. (' + (e.message || e) + ')');
+  }
+  if (!stream.getAudioTracks().length) {
+    stream.getTracks().forEach((t) => t.stop());
+    return fail('The shared tab has no sound. Choose a browser tab and turn on "Also share tab audio".');
+  }
+  ctx ??= new AudioContext({ sampleRate: RATE });
+  await ctx.resume();
+  people = []; nodes = [];
+  const video = Object.assign(document.createElement('video'), { srcObject: stream, muted: true, playsInline: true });
+  await video.play();
+  const session = live = { stream, source, video, output: buildOutput(ctx), next: 0, pictures: new Map(), boxes: new Map(),
+    faders: new Map(), base: null, header: null, sending: Promise.resolve(), slack: [], ready: false, delay: 0 };
+  $('strips').replaceChildren();
+  $('mix-error').hidden = true;
+  $('live-status').textContent = 'Getting ready';
+  $('live-keep').disabled = true;
+  $('readout').textContent = '';
+  $('info').textContent = (source === 'camera' ? 'Use headphones, otherwise the microphone hears the result again. ' : '')
+    + 'Only people whose mouth is visible can be heard. The first 5 minutes are kept for the mixer until Mute restarts.';
+  $('stage').style.setProperty('--ratio', video.videoHeight / video.videoWidth);
+  show('mixer');
+  stream.getTracks().forEach((t) => t.addEventListener('ended', () => { if (live === session) endLive('stop'); }));
+
+  const socket = session.socket = new WebSocket(`ws://${location.host}/api/live`);
+  socket.binaryType = 'arraybuffer';
+  socket.onmessage = (e) => receive(session, e.data);
+  socket.onclose = () => { if (live === session) leaveLive('Live mode ended because the connection to Mute closed.'); };
+
+  const code = URL.createObjectURL(new Blob([ENCODER], { type: 'text/javascript' }));
+  session.encoder = new Worker(code);
+  session.encoder.onmessage = (e) => { if (socket.readyState === 1) socket.send(e.data); };
+
+  // Reads camera or tab pictures even while the Mute tab is in the background.
+  if (window.MediaStreamTrackProcessor) {
+    const reader = new MediaStreamTrackProcessor({ track: stream.getVideoTracks()[0], maxBufferSize: 2 }).readable.getReader();
+    (async () => {
+      for (;;) {
+        const { value, done } = await reader.read();
+        session.newest?.close(); session.newest = null;
+        if (done || live !== session) { value?.close(); reader.cancel().catch(() => {}); return; }
+        session.newest = value;
+      }
+    })().catch(() => {});
+  }
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+  await ctx.audioWorklet.addModule(url).catch(() => {});       // registering twice fails, which is fine
+  URL.revokeObjectURL(url);
+  session.input = new MediaStreamAudioSourceNode(ctx, { mediaStream: new MediaStream(stream.getAudioTracks()) });
+  session.worklet = new AudioWorkletNode(ctx, 'blocks', { numberOfOutputs: 0 });
+  session.worklet.port.onmessage = (e) => sendBlock(session, e.data);
+  session.input.connect(session.worklet);
+}
+
+function sendBlock(session, sound) {
+  if (live !== session || !session.ready) return;
+  const from = session.newest || session.video;
+  const w = from.displayWidth || from.videoWidth, h = from.displayHeight || from.videoHeight;
+  if (!w) return;
+  const scale = Math.min(1, 1280 / Math.max(w, h)), k = session.next++;
+  const shot = createImageBitmap(from, { resizeWidth: Math.round(w * scale), resizeHeight: Math.round(h * scale) });
+  session.sending = session.sending.then(async () => {
+    const picture = await shot;
+    session.encoder.postMessage({ sound, picture });          // the worker gets a copy, this one is for the preview
+    if (live === session) session.pictures.set(k, picture); else picture.close();
+  });
+}
+function receive(session, data) {
+  const size = new DataView(data).getUint32(0, true);
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size)));
+  if (header.job) return openRecording(session, header.job);
+  if (live !== session) return;
+  if (header.error) return leaveLive(header.error);
+  if (header.ready) { session.ready = true; $('live-keep').disabled = false; $('live-status').textContent = 'Looking for faces'; return; }
+  const sound = new Float32Array(data, 4 + size), samples = header.count * BLOCK;
+  session.header = header;
+  for (const [k, boxes] of header.boxes) session.boxes.set(k, boxes);
+  syncStrips(session, header.slots);
+  let at = session.base === null ? -1 : session.base + header.first * 0.04;
+  if (at < ctx.currentTime + 0.01) {                          // first piece, or it came too late: wait a little longer
+    session.base = ctx.currentTime + SPARE - header.first * 0.04;
+    at = ctx.currentTime + SPARE;
+    session.slack = [];
+  }
+  // After a hiccup every piece arrives with time to spare. Once that lasts for 5 s, catch up again.
+  session.slack.push(at - ctx.currentTime);
+  if (session.slack.length > 12) {
+    const least = Math.min(...session.slack);
+    if (least > 0.3) { session.base -= least - SPARE; at -= least - SPARE; }
+    session.slack = [];
+  }
+  header.slots.forEach((slot, i) => {
+    const p = session.faders.get(slot), voice = sound.subarray(i * samples, (i + 1) * samples);
+    const buffer = new AudioBuffer({ length: samples, sampleRate: RATE });
+    buffer.copyToChannel(voice, 0);
+    const s = new AudioBufferSourceNode(ctx, { buffer });
+    s.connect(p.node); s.start(at);
+    for (let f = 0; f < header.count; f++) {
+      let top = 0;
+      for (let j = f * BLOCK; j < (f + 1) * BLOCK; j++) top = Math.max(top, Math.abs(voice[j]));
+      p.levels.set(header.first + f, top);
+    }
+  });
+}
+
+function syncStrips(session, slots) {
+  if (people.length === slots.length && people.every((p, i) => p.id === slots[i])) return;
+  people = slots.map((slot) => {
+    let p = session.faders.get(slot);                         // someone who comes back keeps their settings
+    if (!p) {
+      p = { id: slot, name: `Person ${slot}`, color: COLORS[slot - 1], volume: 1, solo: false, mute: false, levels: new Map(),
+        node: new GainNode(ctx, { gain: 0 }) };
+      p.node.connect(session.output);
+      strip(p);
+      session.faders.set(slot, p);
+    }
+    return p;
+  });
+  nodes = people.map((p) => p.node);
+  // A person who left must not keep everyone else silent through a forgotten Solo.
+  for (const p of session.faders.values()) if (!people.includes(p)) p.solo = false;
+  $('strips').replaceChildren(...people.map((p) => p.el));
+  update();
+}
+
+function drawLive() {
+  const { header, pictures, boxes } = live;
+  if (live.base === null) {
+    const newest = pictures.get(live.next - 1);
+    if (newest) drawBoxes(newest.width, newest.height, [], () => null, newest);
+    for (const [k, p] of pictures) if (k < live.next - 50) { p.close(); pictures.delete(k); }
+    return;
+  }
+  const t = (ctx.currentTime - live.base) * 25, shown = Math.floor(t) + header.offset;   // late pictures are shown in step again
+  let k = shown;
+  while (!pictures.has(k) && k > shown - 25) k--;
+  const picture = pictures.get(k), gains = currentGains();
+  if (picture) drawBoxes(picture.width, picture.height, gains, (p) => boxes.get(k)?.[p.id], picture);
+  for (const [i, p] of pictures) if (i < k) { p.close(); pictures.delete(i); }
+  for (const i of boxes.keys()) if (i < k) boxes.delete(i);
+  for (const p of people) {
+    const c = p.canvas, w = c.clientWidth * devicePixelRatio, h = c.clientHeight * devicePixelRatio;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d'), step = w / WAVE_FRAMES;
+    g.clearRect(0, 0, w, h); g.fillStyle = p.color;
+    for (const [i, level] of p.levels) {
+      if (i < t - WAVE_FRAMES) { p.levels.delete(i); continue; }
+      if (i > t) continue;
+      const tall = Math.max(1, Math.min(1, level * 2) * h * 0.95);
+      g.fillRect(w - (t - i) * step, (h - tall) / 2, Math.max(1, step * 0.7), tall);
+    }
+  }
+  live.delay += 0.05 * ((live.next - t) * 0.04 - live.delay);
+  if (performance.now() - (live.told || 0) > 500) {
+    live.told = performance.now();
+    $('live-status').textContent = !people.length ? 'Looking for faces'
+      : `Live, ${live.delay.toFixed(1)} s behind. ` + (header.synced ? `Lips and sound matched (${header.offset * 40} ms).` : 'Matching lips and sound.')
+        + (header.skipped ? ` ${header.skipped} pieces skipped, the computer is too slow.` : '');
+  }
+}
+
+function closeLive(session) {
+  live = null;
+  session.stream.getTracks().forEach((t) => t.stop());
+  session.input?.disconnect(); session.output.disconnect();
+  session.pictures.forEach((p) => p.close());
+  session.newest?.close(); session.newest = null;
+  people = []; nodes = [];
+}
+function leaveLive(text) { const s = live; closeLive(s); s.encoder?.terminate(); s.socket.close(); fail(text); }
+async function endLive(how) {
+  const session = live;
+  if (!session) return;
+  closeLive(session);
+  await session.sending.catch(() => {});
+  session.encoder.terminate();
+  if (session.socket.readyState === 1) session.socket.send(how); else session.socket.close();
+  if (how === 'stop') return show('open');
+  show('progress');
+  drawSteps({ stage: 'upload', fraction: 0 });
+  $('elapsed').textContent = 'Saving the live recording';
+  session.socket.onclose = () => { if (!session.opened) fail('The live recording could not be saved.'); };
+}
+async function openRecording(session, id) {
+  session.opened = true;
+  try { await finishJob(id); } catch (e) { fail(String(e.message || e)); }
 }
 frame();
 </script>

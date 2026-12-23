@@ -60,24 +60,27 @@ class Separator:
         self._runtime = FalconRuntime("small", checkpoint_path=Path(model_path("falcon.pt"))).load(device)
         self.device = self._runtime.device
 
+    def step(self, sound: np.ndarray, mouths: np.ndarray) -> np.ndarray:
+        """One FALCON pass. sound: (people, frames x 640) float32, mouths: (people, frames, 96, 96) uint8."""
+        import torch
+        lips = (mouths[:, None, :, 4:92, 4:92].astype(np.float32) / 255.0 - 0.421) / 0.165
+        with torch.inference_mode():
+            embedding = self._runtime.video_model(torch.from_numpy(lips).to(self.device))
+            voices = self._runtime.audio_model(torch.from_numpy(sound).to(self.device), embedding)
+            return voices[:, 0].float().cpu().numpy()
+
     def extract(self, mix: np.ndarray, mouth: np.ndarray, progress=lambda fraction: None,
                 window: int = WINDOW, hop: int = HOP, guard: int = GUARD) -> np.ndarray:
         """Voice of the person whose mouth is given; same length as `mix`."""
-        import torch
         frames = len(mouth)
         needed = frames * FRAME
         audio = np.pad(mix, (0, max(0, needed - len(mix))))[:needed].astype(np.float32)
-        lips = (mouth[:, 4:92, 4:92].astype(np.float32) / 255.0 - 0.421) / 0.165
         starts = window_starts(frames, window, hop)
         pieces = []
-        with torch.inference_mode():
-            for done, start in enumerate(starts, 1):
-                sound = audio[None, start * FRAME:(start + window) * FRAME]
-                video = lips[None, None, start:start + window]
-                embedding = self._runtime.video_model(torch.from_numpy(video).to(self.device))
-                voice = self._runtime.audio_model(torch.from_numpy(sound).to(self.device), embedding)
-                pieces.append(voice[0, 0].float().cpu().numpy())
-                progress(done / len(starts))
+        for done, start in enumerate(starts, 1):
+            piece = self.step(audio[None, start * FRAME:(start + window) * FRAME], mouth[None, start:start + window])
+            pieces.append(piece[0])
+            progress(done / len(starts))
         voice = join(pieces, starts, frames, window, guard)
         if not np.isfinite(voice).all():
             raise RuntimeError("FALCON produced invalid audio")

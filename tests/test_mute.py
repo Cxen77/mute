@@ -11,6 +11,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mute import media, mix, mouth, separate  # noqa: E402
 from mute.detect import Face, Tracker  # noqa: E402
+from mute.live import People  # noqa: E402
+from mute.sync import SyncFinder  # noqa: E402
 
 
 def face(x, y=100, w=60, landmarks=True):
@@ -124,6 +126,47 @@ class Sync(unittest.TestCase):
     def test_30_fps(self): self.check("30", 0)
     def test_ntsc_rate(self): self.check("30000/1001", 0)
     def test_audio_that_starts_late(self): self.check("30", 0.5)
+
+
+class LipSync(unittest.TestCase):
+    """The offset search, with a fake FALCON that only works when lips and sound match."""
+
+    def find(self, late: int) -> SyncFinder:
+        window, history = 50, 66
+
+        def fake_step(sound, mouths):
+            time_of = mouths[0, :, 0, 0].astype(int)           # the test mouths carry their own time
+            wrong = abs(int(time_of[0]) - int(np.round(sound[0, 0] * 1000)))
+            return sound / len(sound) * (1 if wrong == 0 else 0.7 if wrong == 1 else 0.1)
+
+        finder = SyncFinder(window)
+        for _ in range(40):
+            sound = np.repeat(np.arange(history), 640).astype(np.float32) / 1000
+            mouths = np.zeros((2, history, 96, 96), np.uint8)
+            mouths[:, :, 0, 0] = np.clip(np.arange(history) - late, 0, 255)
+            finder.run_one(fake_step, sound, mouths)
+        return finder
+
+    def test_finds_late_and_early_pictures(self):
+        for late in (-7, -2, 0, 3, 8):
+            finder = self.find(late)
+            self.assertTrue(finder.certain)
+            self.assertEqual(finder.offset, late)
+
+
+class LivePeople(unittest.TestCase):
+    def test_faders_are_kept_reused_and_not_given_to_flickers(self):
+        people, gray = People(), np.zeros((400, 900), np.uint8)
+        for i in range(20):
+            people.update(i, [face(500), face(100)] + ([face(800)] if i == 5 else []), gray)
+        self.assertEqual([(p.slot, p.face.box[0]) for p in people.active], [(1, 100), (2, 500)])
+        for i in range(20, 60):                                 # person 1 hides for 1.6 s: the fader stays
+            people.update(i, [face(500)], gray)
+        self.assertEqual([p.slot for p in people.active], [1, 2])
+        for i in range(60, 200):                                # gone for good
+            people.update(i, [face(500)], gray)
+        self.assertEqual([p.slot for p in people.active], [2])
+        self.assertEqual(np.stack(people.active[0].mouths).shape, (66, 96, 96))
 
 
 if __name__ == "__main__":

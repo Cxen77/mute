@@ -5,6 +5,7 @@ Everything stays on this computer. The server only listens on 127.0.0.1.
 from __future__ import annotations
 
 import argparse
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import io
 import json
@@ -17,7 +18,7 @@ import traceback
 import uuid
 import webbrowser
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 import numpy as np
 from pydantic import BaseModel, Field
@@ -25,7 +26,7 @@ import soundfile as sf
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from mute import mix, pipeline
+from mute import live, mix, pipeline
 from mute.media import SAMPLE_RATE
 
 ROOT = Path(__file__).resolve().parent
@@ -39,6 +40,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 worker = ThreadPoolExecutor(1)      # one video at a time
 jobs: dict[str, dict] = {}
 device = "auto"
+live_running = threading.Lock()
 
 
 @app.middleware("http")
@@ -76,9 +78,9 @@ async def create_job(request: Request, filename: str):
     suffix = Path(filename).suffix.lower()
     if suffix not in VIDEO_TYPES:
         raise HTTPException(400, f"Please choose a video file ({', '.join(sorted(VIDEO_TYPES))}).")
-    job_id = uuid.uuid4().hex
-    folder = JOBS_DIR / job_id
-    folder.mkdir(parents=True)
+    if live_running.locked():
+        raise HTTPException(409, "Live mode is running. Stop it first.")
+    job_id, folder = new_folder()
     video = folder / f"input{suffix}"
     try:
         with open(video, "wb") as out:
@@ -89,10 +91,87 @@ async def create_job(request: Request, filename: str):
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
-    jobs[job_id] = {"id": job_id, "filename": Path(filename).name, "state": "queued", "stage": "models",
-                    "fraction": 0, "text": "Waiting", "folder": folder}
-    worker.submit(run_job, jobs[job_id], video)
+    submit(job_id, video)
     return {"id": job_id}
+
+
+def new_folder() -> tuple[str, Path]:
+    job_id = uuid.uuid4().hex
+    folder = JOBS_DIR / job_id
+    folder.mkdir(parents=True)
+    return job_id, folder
+
+
+def submit(job_id: str, video: Path) -> None:
+    jobs[job_id] = {"id": job_id, "state": "queued", "stage": "models", "fraction": 0, "text": "Waiting",
+                    "folder": video.parent}
+    worker.submit(run_job, jobs[job_id], video)
+
+
+@app.websocket("/api/live")
+async def live_mode(socket: WebSocket):
+    """Browser sends blocks (see live.unpack_block) and finally "stop" or "keep"; results come back packed."""
+    if socket.headers.get("origin") != f"http://{socket.headers.get('host')}":
+        return await socket.close(1008)
+    await socket.accept()
+    if any(j["state"] in ("queued", "running") for j in jobs.values()):
+        await socket.send_bytes(live.pack({"error": "A video is still being processed. Try again when it is done."}))
+        return await socket.close()
+    if not live_running.acquire(blocking=False):
+        await socket.send_bytes(live.pack({"error": "Live mode is already running in another tab."}))
+        return await socket.close()
+    loop, results = asyncio.get_running_loop(), asyncio.Queue()
+    job_id, folder = new_folder()
+    session, sender, keep = None, None, False
+
+    async def send_results():
+        while True:
+            await socket.send_bytes(await results.get())
+
+    def begin() -> live.LiveSession:
+        pipeline.ensure_models()
+        separator = pipeline.get_separator(device)
+        if separator.device == "cpu":
+            raise RuntimeError("Live mode needs an NVIDIA graphics card and the CUDA version of PyTorch (see README). "
+                               "On the CPU, record a video and open it instead.")
+        return live.LiveSession(separator, folder, lambda data: loop.call_soon_threadsafe(results.put_nowait, data))
+
+    try:
+        session = await asyncio.to_thread(begin)
+        await socket.send_bytes(live.pack({"ready": True}))
+        sender = asyncio.create_task(send_results())
+        while True:
+            message = await socket.receive()
+            if message["type"] == "websocket.disconnect":
+                break
+            if message.get("bytes") is not None:
+                session.add(*live.unpack_block(message["bytes"]))
+            else:
+                keep = message.get("text") == "keep"
+                break
+        sender.cancel()
+        await asyncio.to_thread(session.close)
+        if keep and session.count:
+            video = await asyncio.to_thread(session.save_recording)
+            submit(job_id, video)
+            await socket.send_bytes(live.pack({"job": job_id}))
+        await socket.close()
+    except (WebSocketDisconnect, RuntimeError, ValueError) as exc:
+        if sender is None or keep:
+            try:
+                await socket.send_bytes(live.pack({"error": str(exc)}))
+                await socket.close()
+            except (WebSocketDisconnect, RuntimeError):
+                pass
+    finally:
+        if sender:
+            sender.cancel()
+        if session:
+            await asyncio.to_thread(session.close)
+            session.delete_raw()
+        if job_id not in jobs:
+            shutil.rmtree(folder, ignore_errors=True)
+        live_running.release()
 
 
 @app.get("/api/jobs/{job_id}")
