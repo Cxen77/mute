@@ -371,7 +371,8 @@ function drawWave(p) {
   if (!w) return;
   const data = p.buffer.getChannelData(0), g = c.getContext('2d'), step = data.length / w;
   const loudest = Math.max(...people.map((q) => q.peak ??= q.buffer.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0.01)));
-  const heights = p.heights = new Float32Array(w);
+  const heights = new Float32Array(w);
+  p.painted = null;   // draw again even if the position has not changed
   for (let x = 0; x < w; x++) {
     let top = 0;
     for (let i = Math.floor(x * step); i < (x + 1) * step; i++) top = Math.max(top, Math.abs(data[i] || 0));
