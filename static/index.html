@@ -7,106 +7,121 @@
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --bg: #101214; --panel: #191c1f; --line: #2c3135; --text: #eceeef; --dim: #99a1a8;
-    --p1: #ffb84d; --p2: #5cc8ff; --p3: #ff7d9c; --p4: #8fdc7c; --stop: #ff5d52;
+    --bg: #121212; --raise: #1f1f1e; --line: #333230; --text: #f2f0ec; --dim: #a19d96; --stop: #f0503c;
+    --face: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
-  header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
-  h1 { font-size: 26px; font-weight: 700; margin: 0; }
-  header p { margin: 0; color: var(--dim); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--face); }
+  header, #open, #progress, #transport, .bar-title, #strips, footer, #mix-error { max-width: 1240px; margin-inline: auto; padding-inline: 28px; }
+  header { display: flex; align-items: center; height: 64px; }
+  h1 { font-size: 24px; font-weight: 700; margin: 0; }
   header button { margin-left: auto; }
-  button, .button { font: inherit; font-weight: 600; color: var(--text); background: #24282c; border: 1px solid var(--line);
-    border-radius: 8px; padding: 9px 16px; cursor: pointer; text-decoration: none; }
-  button:hover:not(:disabled), .button:hover { background: #2f353a; }
-  button:disabled { opacity: .45; cursor: default; }
-  :focus-visible { outline: 2px solid var(--p2); outline-offset: 2px; }
-  .primary { background: var(--text); color: #101214; border-color: var(--text); }
-  .primary:hover:not(:disabled) { background: #fff; }
+  button { font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: 2px;
+    padding: 9px 16px; cursor: pointer; transition: background-color .12s, border-color .12s, color .12s; }
+  button:hover:not(:disabled) { background: var(--raise); border-color: #57544f; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+  .error { color: var(--stop); }
 
-  #open { border: 2px dashed var(--line); border-radius: 14px; padding: 56px 20px; text-align: center; }
-  #open.over { border-color: var(--p2); }
-  #open h2 { margin: 0 0 6px; font-size: 20px; }
-  #open p { margin: 0 auto 20px; color: var(--dim); max-width: 52ch; }
-  #chosen { color: var(--text); font-weight: 600; min-height: 1.5em; margin: 18px 0 14px; overflow-wrap: anywhere; }
-  .error { color: var(--stop); margin: 16px 0 0; }
+  #open { padding-top: 12vh; padding-bottom: 12vh; }
+  #open h2 { font-size: clamp(30px, 5vw, 52px); line-height: 1.08; font-weight: 600; margin: 0 0 16px; max-width: 16ch; text-wrap: balance; }
+  #open p { margin: 0 0 32px; color: var(--dim); max-width: 54ch; }
+  #open .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  #open button { padding: 13px 24px; }
+  #chosen { color: var(--dim); overflow-wrap: anywhere; }
+  #open.over h2 { color: var(--dim); }
+  #open p.error { color: var(--stop); margin: 24px 0 0; }
 
-  #steps { list-style: none; margin: 0; padding: 0; }
-  #steps li { display: grid; grid-template-columns: 220px 1fr 64px; gap: 14px; align-items: center; padding: 9px 0; color: var(--dim); }
-  #steps li.now { color: var(--text); font-weight: 600; }
-  #steps .bar { height: 8px; border-radius: 4px; background: #24282c; overflow: hidden; }
-  #steps .bar i { display: block; height: 100%; width: 0; background: var(--text); }
-  #steps li.now .bar { animation: pulse 1.4s ease-in-out infinite; }
+  #progress { padding-top: 24px; }
+  #steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  #steps li { display: grid; grid-template-columns: 220px 1fr 60px; gap: 20px; align-items: center; height: 52px;
+    border-bottom: 1px solid var(--line); color: var(--dim); }
+  #steps li.now { color: var(--text); }
+  #steps .bar { height: 4px; background: var(--raise); }
+  #steps .bar i { display: block; height: 100%; width: 100%; background: var(--dim); transform-origin: left; }
+  #steps li.now .bar i { background: var(--text); }
   #steps span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-  @keyframes pulse { 50% { background: #3b4248; } }
-  @media (prefers-reduced-motion: reduce) { #steps li.now .bar { animation: none; } }
-  #elapsed { color: var(--dim); margin: 14px 0 0; }
+  #elapsed { color: var(--dim); margin: 20px 0 0; }
 
-  #stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; }
-  #stage video { display: block; width: 100%; max-height: 46vh; object-fit: contain; }
+  #stage { position: relative; background: #000; height: min(44vh, calc(100vw * var(--ratio, .5))); }
+  #stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #transport { display: flex; align-items: center; gap: 14px; margin: 14px 0 22px; }
-  #play { width: 96px; }
-  #seek { flex: 1; accent-color: var(--text); }
+  #transport { display: flex; align-items: center; gap: 20px; padding-block: 16px; }
+  #play { width: 92px; }
   #time { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
 
-  .bar-title { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 10px; }
-  .bar-title h2 { font-size: 15px; letter-spacing: .06em; margin: 0; }
-  #readout { color: var(--dim); font-weight: 600; font-size: 13px; letter-spacing: .04em; }
-  .strip { --c: var(--p1); display: grid; grid-template-columns: 170px minmax(0, 1fr) 76px auto; gap: 8px 18px; align-items: center;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
-  .strip.off .wave, .strip.off .volume { opacity: .3; }
-  .name { font: inherit; font-size: 18px; font-weight: 700; color: var(--c); background: none; border: 1px solid transparent;
-    border-radius: 6px; padding: 4px 6px; margin-left: -7px; width: 100%; }
+  .bar-title { display: flex; align-items: center; gap: 20px; padding-block: 6px 12px; }
+  .bar-title h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .bar-title button { margin-left: auto; }
+  #readout { color: var(--dim); }
+  .strip { display: grid; grid-template-columns: 160px minmax(0, 1fr) 84px auto; column-gap: 28px; align-items: center;
+    border-top: 1px solid var(--line); padding-block: 12px; }
+  .strip:last-child { border-bottom: 1px solid var(--line); }
+  .lane, .percent, .name { transition: opacity .15s; }
+  .strip.off .lane, .strip.off .percent, .strip.off .name { opacity: .32; }
+  .name { font: inherit; font-size: 20px; font-weight: 600; color: var(--c); background: none; border: 0;
+    border-bottom: 1px solid transparent; border-radius: 0; padding: 2px 0; width: 100%; }
   .name:hover { border-color: var(--line); }
-  .wave { width: 100%; height: 44px; display: block; cursor: pointer; }
-  .buttons { display: flex; gap: 8px; grid-row: span 2; align-items: center; }
-  .buttons button { min-width: 72px; padding: 14px 12px; }
-  .solo[aria-pressed=true] { background: var(--c); border-color: var(--c); color: #101214; }
-  .mute[aria-pressed=true] { background: var(--stop); border-color: var(--stop); color: #101214; }
-  .meter { height: 8px; border-radius: 4px; background: #24282c; overflow: hidden; }
-  .meter i { display: block; height: 100%; background: var(--c); transform-origin: left; transform: scaleX(0); }
-  .save { color: var(--dim); font-size: 13px; }
+  .name:focus { outline: none; border-color: var(--c); }
+  .save { color: var(--dim); font-size: 14px; text-underline-offset: 3px; text-decoration-color: var(--line); }
   .save:hover { color: var(--text); }
-  .percent { font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-  .volume { appearance: none; width: 100%; height: 32px; background: none; margin: 0; cursor: pointer; }
-  .volume::-webkit-slider-runnable-track { height: 12px; border-radius: 6px;
-    background: linear-gradient(to right, var(--c) var(--fill), #2c3135 var(--fill)); }
-  .volume::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; margin-top: -9px; border-radius: 50%;
-    background: #fff; border: 4px solid var(--c); }
-  .volume::-moz-range-track { height: 12px; border-radius: 6px; background: #2c3135; }
-  .volume::-moz-range-progress { height: 12px; border-radius: 6px; background: var(--c); }
-  .volume::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid var(--c); }
-  footer { color: var(--dim); font-size: 13px; margin-top: 18px; }
-  @media (max-width: 720px) {
-    .strip { grid-template-columns: minmax(0, 1fr) 70px; }
-    .buttons { grid-row: auto; grid-column: 1 / -1; }
-    .buttons button { flex: 1; }
-    .strip > .wave, .strip > .volume { grid-column: 1 / -1; }
-    .strip > .percent { grid-column: 2; grid-row: 1; }
-    .side { grid-column: 1 / -1; }
-    #steps li { grid-template-columns: 1fr 56px; } #steps .bar { grid-column: 1 / -1; grid-row: 2; }
-    header p { display: none; }
+  .wave { width: 100%; height: 36px; display: block; cursor: pointer; }
+  .percent { font-size: 26px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .buttons { display: flex; }
+  .buttons button { width: 76px; height: 52px; padding: 0; }
+  .buttons button + button { margin-left: -1px; }
+  .solo[aria-pressed=true], .solo[aria-pressed=true]:hover { background: var(--c); border-color: var(--c); color: var(--bg); }
+  .mute[aria-pressed=true], .mute[aria-pressed=true]:hover { background: var(--stop); border-color: var(--stop); color: var(--bg); }
+
+  /* Flat console fader: thin line, square handle. --fill is set from the script. */
+  input[type=range] { appearance: none; width: 100%; height: 34px; margin: 0; background: none; cursor: pointer; --c: var(--text); }
+  .strip input[type=range] { --c: inherit; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px;
+    background: linear-gradient(to right, var(--c) var(--fill, 0%), var(--line) var(--fill, 0%)); }
+  input[type=range]::-moz-range-track { height: 4px; background: var(--line); }
+  input[type=range]::-moz-range-progress { height: 4px; background: var(--c); }
+  #seek { flex: 1; }
+  #seek::-webkit-slider-thumb { appearance: none; width: 4px; height: 20px; margin-top: -8px; background: var(--text); }
+  #seek::-moz-range-thumb { width: 4px; height: 20px; border: 0; border-radius: 0; background: var(--text); }
+  .volume::-webkit-slider-thumb { appearance: none; width: 16px; height: 30px; margin-top: -13px; border-radius: 2px; background: var(--text); }
+  .volume::-moz-range-thumb { width: 16px; height: 30px; border: 0; border-radius: 2px; background: var(--text); }
+  .fader { position: relative; }
+  .fader::before { content: ""; position: absolute; left: calc(50% - .5px); top: 5px; bottom: 5px; width: 1px; background: #6a6761; }
+  .fader input { position: relative; display: block; }
+  footer { color: var(--dim); font-size: 14px; padding-block: 18px 40px; }
+  @media (max-width: 760px) {
+    header, #open, #progress, #transport, .bar-title, #strips, footer, #mix-error { padding-inline: 16px; }
+    .strip { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; column-gap: 16px; }
+    .lane { grid-column: 1 / -1; grid-row: 2; }
+    .buttons { grid-column: 1 / -1; }
+    .buttons button { flex: 1; height: 46px; }
+    #steps li { grid-template-columns: 1fr 52px; height: auto; padding: 10px 0; gap: 8px; }
+    #steps .bar { grid-column: 1 / -1; grid-row: 2; }
+    #readout { display: none; }
   }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>Mute</h1><p>A volume slider for every person</p>
+    <h1>Mute</h1>
     <button id="another" hidden>Open another video</button>
   </header>
 
   <section id="open">
-    <h2>Open a video with 2 or 3 people talking</h2>
-    <p>Faces should look towards the camera with their mouths visible. The video stays on this computer.</p>
+    <h2>Turn people up, down or off</h2>
+    <p>Open a video where 2 or 3 people talk at once, with their mouths visible. You get a volume fader for each voice. The video stays on this computer.</p>
     <input type="file" id="file" accept="video/*,.mkv" hidden>
-    <button id="choose">Choose video</button>
-    <div id="chosen">or drop a file here</div>
-    <button id="process" class="primary" disabled>Process</button>
+    <div class="row">
+      <button id="choose">Choose video</button>
+      <button id="process" class="primary" disabled>Process</button>
+      <span id="chosen">or drop a file here</span>
+    </div>
     <p class="error" id="open-error" role="alert" hidden></p>
   </section>
 
@@ -122,7 +137,7 @@
       <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position">
       <span id="time">0:00.0 / 0:00.0</span>
     </div>
-    <div class="bar-title"><h2>MUTE MIXER</h2><span id="readout"></span><button id="export">Export mix WAV</button></div>
+    <div class="bar-title"><h2>Mute mixer</h2><span id="readout"></span><button id="export">Export mix WAV</button></div>
     <div id="strips"></div>
     <p class="error" id="mix-error" role="alert" hidden></p>
     <footer id="info"></footer>
@@ -131,7 +146,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const COLORS = ['#ffb84d', '#5cc8ff', '#ff7d9c', '#8fdc7c'];
+const COLORS = ['#f5b53d', '#58b9e8', '#f2849e', '#d9d2c3'];
 const RATE = 16000;
 let file = null, job = null, people = [], result = null;
 
@@ -195,7 +210,8 @@ function drawSteps({ stage, fraction }) {
     li.className = i === now ? 'now' : '';
     li.innerHTML = '<span></span><div class="bar"><i></i></div><span></span>';
     li.children[0].textContent = label;
-    li.querySelector('i').style.width = value * 100 + '%';
+    li.querySelector('i').style.width = '';
+    li.querySelector('i').style.transform = `scaleX(${value})`;
     li.children[2].textContent = i > now ? '' : Math.round(value * 100) + '%';
     return li;
   }));
@@ -282,8 +298,7 @@ async function openMixer() {
   position = 0;
   $('video').src = url('preview.mp4');
   $('video').poster = url('thumbnail.jpg');
-  $('stage').style.aspectRatio = `${result.width} / ${result.height}`;
-  $('stage').style.maxHeight = '46vh';
+  $('stage').style.setProperty('--ratio', result.height / result.width);
   $('seek').max = duration();
   $('mix-error').hidden = true;
   $('info').textContent = `${people.length} ${people.length === 1 ? 'person' : 'people'} found. Processed ${result.duration.toFixed(1)} s of video in `
@@ -298,10 +313,10 @@ function strip(p, i) {
   const el = document.createElement('div');
   el.className = 'strip';
   el.style.setProperty('--c', p.color);
-  el.innerHTML = `<input class="name" maxlength="30" spellcheck="false"><canvas class="wave"></canvas><span class="percent"></span>
-    <div class="buttons"><button class="solo" aria-pressed="false">Solo</button><button class="mute" aria-pressed="false">Mute</button></div>
-    <div class="side"><div class="meter"><i></i></div></div>
-    <input type="range" class="volume" min="0" max="200" step="1" value="100"><a class="save" href="#">Save track</a>`;
+  el.innerHTML = `<div><input class="name" maxlength="30" spellcheck="false"><a class="save" href="#">Save track</a></div>
+    <div class="lane"><canvas class="wave"></canvas><div class="fader"><input type="range" class="volume" min="0" max="200" step="1" value="100"></div></div>
+    <span class="percent"></span>
+    <div class="buttons"><button class="solo" aria-pressed="false">Solo</button><button class="mute" aria-pressed="false">Mute</button></div>`;
   const q = (s) => el.querySelector(s);
   q('.name').value = p.name;
   q('.name').setAttribute('aria-label', `Name of person ${p.id}`);
@@ -310,7 +325,7 @@ function strip(p, i) {
   q('.solo').onclick = () => { p.solo = !p.solo; update(); };
   q('.mute').onclick = () => { p.mute = !p.mute; update(); };
   q('.wave').onclick = (e) => seek(e.offsetX / e.target.clientWidth * duration());
-  p.el = el; p.meter = q('.meter i'); p.canvas = q('.wave');
+  p.el = el; p.canvas = q('.wave');
   return el;
 }
 
@@ -327,9 +342,9 @@ function update() {
     q('.mute').setAttribute('aria-pressed', p.mute);
     q('.save').href = `/api/jobs/${job}/files/person${p.id}.wav?download=${encodeURIComponent(p.name)}`;
   });
-  const names = (key) => people.filter((p) => p[key]).map((p) => p.name.toUpperCase()).join(', ');
+  const names = (key) => people.filter((p) => p[key]).map((p) => p.name).join(', ');
   const solo = names('solo'), mute = names('mute');
-  $('readout').textContent = solo ? 'SOLO → ' + solo : mute ? 'MUTED → ' + mute : 'ALL VOICES';
+  $('readout').textContent = solo ? 'Solo → ' + solo : mute ? 'Muted → ' + mute : 'All voices';
 }
 
 $('export').onclick = async () => {
@@ -382,13 +397,8 @@ function frame() {
   if (playing && t > 0.1 && !video.seeking && Math.abs(video.currentTime - t) > 0.08) video.currentTime = t;
   if (document.activeElement !== $('seek') || playing) $('seek').value = t;
   $('time').textContent = `${clock(t)} / ${clock(duration())}`;
-  for (const [i, p] of people.entries()) {
-    let sum = 0;
-    const data = p.buffer.getChannelData(0), at = Math.floor(t * RATE);
-    if (playing) for (let k = at; k < at + 800; k++) sum += (data[k] || 0) ** 2;
-    p.meter.style.transform = `scaleX(${Math.min(1, Math.sqrt(sum / 800) * gains[i] * 5)})`;
-    if (p.paint && p.painted !== t) { p.paint(t / duration()); p.painted = t; }
-  }
+  $('seek').style.setProperty('--fill', t / duration() * 100 + '%');
+  for (const p of people) if (p.paint && p.painted !== t) { p.paint(t / duration()); p.painted = t; }
   drawBoxes(t, gains);
 }
 function drawBoxes(t, gains) {
@@ -397,7 +407,7 @@ function drawBoxes(t, gains) {
   const g = c.getContext('2d'), s = Math.min(c.width / result.width, c.height / result.height);
   const dx = (c.width - result.width * s) / 2, dy = (c.height - result.height * s) / 2;
   g.clearRect(0, 0, c.width, c.height);
-  g.font = `700 ${14 * dpr}px "Segoe UI", system-ui, sans-serif`;
+  g.font = `600 ${15 * dpr}px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif`;
   const index = Math.min(result.frames - 1, Math.floor(t * result.fps));
   people.forEach((p, i) => {
     const [x, y, w, h] = p.boxes[index];
@@ -407,7 +417,7 @@ function drawBoxes(t, gains) {
     g.strokeRect(left, top, w * s, h * s);
     const width = g.measureText(p.name).width + 12 * dpr, label = Math.max(0, top - 22 * dpr);
     g.fillRect(left - 1.25 * dpr, label, width, 22 * dpr);
-    g.fillStyle = '#101214'; g.fillText(p.name, left + 5 * dpr, label + 16 * dpr);
+    g.fillStyle = '#121212'; g.fillText(p.name, left + 5 * dpr, label + 16 * dpr);
   });
 }
 frame();
