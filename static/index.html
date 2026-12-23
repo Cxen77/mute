@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mute</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #101214; --panel: #191c1f; --line: #2c3135; --text: #eceeef; --dim: #99a1a8;
+    --p1: #ffb84d; --p2: #5cc8ff; --p3: #ff7d9c; --p4: #8fdc7c; --stop: #ff5d52;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+  h1 { font-size: 26px; font-weight: 700; margin: 0; }
+  header p { margin: 0; color: var(--dim); }
+  header button { margin-left: auto; }
+  button, .button { font: inherit; font-weight: 600; color: var(--text); background: #24282c; border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 16px; cursor: pointer; text-decoration: none; }
+  button:hover:not(:disabled), .button:hover { background: #2f353a; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--p2); outline-offset: 2px; }
+  .primary { background: var(--text); color: #101214; border-color: var(--text); }
+  .primary:hover:not(:disabled) { background: #fff; }
+
+  #open { border: 2px dashed var(--line); border-radius: 14px; padding: 56px 20px; text-align: center; }
+  #open.over { border-color: var(--p2); }
+  #open h2 { margin: 0 0 6px; font-size: 20px; }
+  #open p { margin: 0 auto 20px; color: var(--dim); max-width: 52ch; }
+  #chosen { color: var(--text); font-weight: 600; min-height: 1.5em; margin: 18px 0 14px; overflow-wrap: anywhere; }
+  .error { color: var(--stop); margin: 16px 0 0; }
+
+  #steps { list-style: none; margin: 0; padding: 0; }
+  #steps li { display: grid; grid-template-columns: 220px 1fr 64px; gap: 14px; align-items: center; padding: 9px 0; color: var(--dim); }
+  #steps li.now { color: var(--text); font-weight: 600; }
+  #steps .bar { height: 8px; border-radius: 4px; background: #24282c; overflow: hidden; }
+  #steps .bar i { display: block; height: 100%; width: 0; background: var(--text); }
+  #steps li.now .bar { animation: pulse 1.4s ease-in-out infinite; }
+  #steps span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  @keyframes pulse { 50% { background: #3b4248; } }
+  @media (prefers-reduced-motion: reduce) { #steps li.now .bar { animation: none; } }
+  #elapsed { color: var(--dim); margin: 14px 0 0; }
+
+  #stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; }
+  #stage video { display: block; width: 100%; max-height: 46vh; object-fit: contain; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #transport { display: flex; align-items: center; gap: 14px; margin: 14px 0 22px; }
+  #play { width: 96px; }
+  #seek { flex: 1; accent-color: var(--text); }
+  #time { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+
+  .bar-title { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .bar-title h2 { font-size: 15px; letter-spacing: .06em; margin: 0; }
+  #readout { color: var(--dim); font-weight: 600; font-size: 13px; letter-spacing: .04em; }
+  .strip { --c: var(--p1); display: grid; grid-template-columns: 170px minmax(0, 1fr) 76px auto; gap: 8px 18px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  .strip.off .wave, .strip.off .volume { opacity: .3; }
+  .name { font: inherit; font-size: 18px; font-weight: 700; color: var(--c); background: none; border: 1px solid transparent;
+    border-radius: 6px; padding: 4px 6px; margin-left: -7px; width: 100%; }
+  .name:hover { border-color: var(--line); }
+  .wave { width: 100%; height: 44px; display: block; cursor: pointer; }
+  .buttons { display: flex; gap: 8px; grid-row: span 2; align-items: center; }
+  .buttons button { min-width: 72px; padding: 14px 12px; }
+  .solo[aria-pressed=true] { background: var(--c); border-color: var(--c); color: #101214; }
+  .mute[aria-pressed=true] { background: var(--stop); border-color: var(--stop); color: #101214; }
+  .meter { height: 8px; border-radius: 4px; background: #24282c; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--c); transform-origin: left; transform: scaleX(0); }
+  .save { color: var(--dim); font-size: 13px; }
+  .save:hover { color: var(--text); }
+  .percent { font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .volume { appearance: none; width: 100%; height: 32px; background: none; margin: 0; cursor: pointer; }
+  .volume::-webkit-slider-runnable-track { height: 12px; border-radius: 6px;
+    background: linear-gradient(to right, var(--c) var(--fill), #2c3135 var(--fill)); }
+  .volume::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; margin-top: -9px; border-radius: 50%;
+    background: #fff; border: 4px solid var(--c); }
+  .volume::-moz-range-track { height: 12px; border-radius: 6px; background: #2c3135; }
+  .volume::-moz-range-progress { height: 12px; border-radius: 6px; background: var(--c); }
+  .volume::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid var(--c); }
+  footer { color: var(--dim); font-size: 13px; margin-top: 18px; }
+  @media (max-width: 720px) {
+    .strip { grid-template-columns: minmax(0, 1fr) 70px; }
+    .buttons { grid-row: auto; grid-column: 1 / -1; }
+    .buttons button { flex: 1; }
+    .strip > .wave, .strip > .volume { grid-column: 1 / -1; }
+    .strip > .percent { grid-column: 2; grid-row: 1; }
+    .side { grid-column: 1 / -1; }
+    #steps li { grid-template-columns: 1fr 56px; } #steps .bar { grid-column: 1 / -1; grid-row: 2; }
+    header p { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mute</h1><p>A volume slider for every person</p>
+    <button id="another" hidden>Open another video</button>
+  </header>
+
+  <section id="open">
+    <h2>Open a video with 2 or 3 people talking</h2>
+    <p>Faces should look towards the camera with their mouths visible. The video stays on this computer.</p>
+    <input type="file" id="file" accept="video/*,.mkv" hidden>
+    <button id="choose">Choose video</button>
+    <div id="chosen">or drop a file here</div>
+    <button id="process" class="primary" disabled>Process</button>
+    <p class="error" id="open-error" role="alert" hidden></p>
+  </section>
+
+  <section id="progress" hidden>
+    <ul id="steps"></ul>
+    <p id="elapsed" role="status"></p>
+  </section>
+
+  <section id="mixer" hidden>
+    <div id="stage"><video id="video" muted playsinline preload="auto"></video><canvas id="overlay"></canvas></div>
+    <div id="transport">
+      <button id="play" class="primary">Play</button>
+      <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position">
+      <span id="time">0:00.0 / 0:00.0</span>
+    </div>
+    <div class="bar-title"><h2>MUTE MIXER</h2><span id="readout"></span><button id="export">Export mix WAV</button></div>
+    <div id="strips"></div>
+    <p class="error" id="mix-error" role="alert" hidden></p>
+    <footer id="info"></footer>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const COLORS = ['#ffb84d', '#5cc8ff', '#ff7d9c', '#8fdc7c'];
+const RATE = 16000;
+let file = null, job = null, people = [], result = null;
+
+// ---------- open and process ----------
+function choose(f) {
+  if (!f) return;
+  file = f;
+  $('chosen').textContent = f.name;
+  $('process').disabled = false;
+  $('open-error').hidden = true;
+}
+$('choose').onclick = () => $('file').click();
+$('file').onchange = () => choose($('file').files[0]);
+addEventListener('dragover', (e) => { e.preventDefault(); $('open').classList.add('over'); });
+addEventListener('dragleave', () => $('open').classList.remove('over'));
+addEventListener('drop', (e) => {
+  e.preventDefault(); $('open').classList.remove('over');
+  if (!$('open').hidden) choose(e.dataTransfer.files[0]);
+});
+$('process').onclick = start;
+$('another').onclick = () => { stop(); show('open'); };
+
+function show(name) {
+  for (const id of ['open', 'progress', 'mixer']) $(id).hidden = id !== name;
+  $('another').hidden = name !== 'mixer';
+}
+function fail(text) { $('open-error').textContent = text; $('open-error').hidden = false; show('open'); }
+
+async function start() {
+  show('progress');
+  drawSteps({ stage: 'upload', fraction: 0 });
+  $('elapsed').textContent = 'Reading the video';
+  try {
+    const sent = await fetch('/api/jobs?filename=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+    const reply = await sent.json();
+    if (!sent.ok) return fail(reply.detail);
+    job = reply.id;
+    for (;;) {
+      const status = await (await fetch('/api/jobs/' + job)).json();
+      if (status.state === 'failed') return fail(status.error);
+      if (status.state === 'done') { result = status.result; break; }
+      drawSteps(status);
+      if (status.elapsed !== undefined) $('elapsed').textContent = `${status.text}. ${Math.round(status.elapsed)} s so far.`;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    await openMixer();
+  } catch (e) {
+    fail(e instanceof TypeError ? 'The Mute server is not answering. Check that app.py is still running.' : String(e.message || e));
+  }
+}
+
+function drawSteps({ stage, fraction }) {
+  const steps = [['models', 'Models'], ['prepare', 'Audio and video'], ['faces', 'Face and lip tracking'], ['mouths', 'Mouth crops']];
+  const person = /^person(\d)$/.exec(stage);
+  // The number of people is only known once FALCON starts on them, so later people appear as they begin.
+  for (let i = 1; i <= (person ? +person[1] : 1); i++) steps.push(['person' + i, `FALCON: person ${i}`]);
+  const now = steps.findIndex(([id]) => id === stage);
+  $('steps').replaceChildren(...steps.map(([, label], i) => {
+    const li = document.createElement('li');
+    const value = i < now ? 1 : i === now ? fraction : 0;
+    li.className = i === now ? 'now' : '';
+    li.innerHTML = '<span></span><div class="bar"><i></i></div><span></span>';
+    li.children[0].textContent = label;
+    li.querySelector('i').style.width = value * 100 + '%';
+    li.children[2].textContent = i > now ? '' : Math.round(value * 100) + '%';
+    return li;
+  }));
+}
+
+// ---------- audio ----------
+// Same rules as mute/mix.py: sum of track x volume, muted = 0, any solo = only solo, then soft clip.
+const KNEE = 0.8, CLIP_RANGE = 8;
+function softClip(x) {
+  const a = Math.abs(x);
+  return a <= KNEE ? x : Math.sign(x) * (KNEE + (1 - KNEE) * Math.tanh((a - KNEE) / (1 - KNEE)));
+}
+function buildGraph(ctx, buffers, gains) {
+  // A WaveShaper only accepts -1..1, so the sum is scaled down first and the curve covers +-CLIP_RANGE.
+  const curve = new Float32Array(65537);
+  for (let i = 0; i < curve.length; i++) curve[i] = softClip((i / 32768 - 1) * CLIP_RANGE);
+  const scale = new GainNode(ctx, { gain: 1 / CLIP_RANGE });
+  const shaper = new WaveShaperNode(ctx, { curve });
+  scale.connect(shaper).connect(ctx.destination);
+  return buffers.map((_, i) => { const g = new GainNode(ctx, { gain: gains[i] }); g.connect(scale); return g; });
+}
+const currentGains = () => {
+  const solo = people.some((p) => p.solo);
+  return people.map((p) => p.mute || (solo && !p.solo) ? 0 : p.volume);
+};
+// What the speakers get for the current settings, rendered offline (used by the tests).
+window.renderMix = async () => {
+  const buffers = people.map((p) => p.buffer);
+  const ctx = new OfflineAudioContext(1, buffers[0].length, RATE);
+  buildGraph(ctx, buffers, currentGains()).forEach((g, i) => {
+    const s = new AudioBufferSourceNode(ctx, { buffer: buffers[i] }); s.connect(g); s.start();
+  });
+  return (await ctx.startRendering()).getChannelData(0);
+};
+
+let ctx = null, nodes = [], sources = [], playing = false, position = 0, startedAt = 0;
+const duration = () => people.length ? people[0].buffer.duration : 0;
+const now = () => playing ? Math.min(duration(), position + Math.max(0, ctx.currentTime - startedAt)) : position;
+
+async function play() {
+  await ctx.resume();
+  if (position >= duration() - 0.02) position = 0;
+  startedAt = ctx.currentTime + 0.05;
+  sources = people.map((p, i) => {
+    const s = new AudioBufferSourceNode(ctx, { buffer: p.buffer });
+    s.connect(nodes[i]); s.start(startedAt, position); return s;
+  });
+  playing = true;
+  $('video').currentTime = position;
+  $('video').play().catch(() => {});
+  $('play').textContent = 'Pause';
+}
+function stop() {
+  if (playing) position = now();
+  playing = false;
+  for (const s of sources) s.stop();
+  sources = [];
+  $('video').pause();
+  $('play').textContent = 'Play';
+}
+function seek(t) {
+  const was = playing;
+  if (was) stop();
+  position = Math.max(0, Math.min(duration(), t));
+  $('video').currentTime = position;
+  if (was) play();
+}
+$('play').onclick = () => playing ? stop() : play();
+$('seek').oninput = () => seek(+$('seek').value);
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !$('mixer').hidden && !/^(INPUT|BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); }
+});
+
+// ---------- mixer ----------
+async function openMixer() {
+  $('elapsed').textContent = 'Opening the mixer';
+  ctx ??= new AudioContext({ sampleRate: RATE });
+  const url = (name) => `/api/jobs/${job}/files/${name}`;
+  people = await Promise.all(result.people.map(async (p, i) => {
+    const data = await (await fetch(url(`person${p.id}.wav`))).arrayBuffer();
+    return { ...p, color: COLORS[i], volume: 1, solo: false, mute: false, buffer: await ctx.decodeAudioData(data) };
+  }));
+  nodes = buildGraph(ctx, people.map((p) => p.buffer), currentGains());
+  position = 0;
+  $('video').src = url('preview.mp4');
+  $('video').poster = url('thumbnail.jpg');
+  $('stage').style.aspectRatio = `${result.width} / ${result.height}`;
+  $('stage').style.maxHeight = '46vh';
+  $('seek').max = duration();
+  $('mix-error').hidden = true;
+  $('info').textContent = `${people.length} ${people.length === 1 ? 'person' : 'people'} found. Processed ${result.duration.toFixed(1)} s of video in `
+    + `${result.seconds.toFixed(0)} s on ${result.device === 'cuda' ? 'the GPU' : 'the CPU'}. Voices separated by FALCON. Some leakage of other voices is normal.`;
+  $('strips').replaceChildren(...people.map(strip));
+  show('mixer');
+  people.forEach(drawWave);
+  update();
+}
+
+function strip(p, i) {
+  const el = document.createElement('div');
+  el.className = 'strip';
+  el.style.setProperty('--c', p.color);
+  el.innerHTML = `<input class="name" maxlength="30" spellcheck="false"><canvas class="wave"></canvas><span class="percent"></span>
+    <div class="buttons"><button class="solo" aria-pressed="false">Solo</button><button class="mute" aria-pressed="false">Mute</button></div>
+    <div class="side"><div class="meter"><i></i></div></div>
+    <input type="range" class="volume" min="0" max="200" step="1" value="100"><a class="save" href="#">Save track</a>`;
+  const q = (s) => el.querySelector(s);
+  q('.name').value = p.name;
+  q('.name').setAttribute('aria-label', `Name of person ${p.id}`);
+  q('.name').oninput = (e) => { p.name = e.target.value || `Person ${p.id}`; update(); };
+  q('.volume').oninput = (e) => { p.volume = e.target.value / 100; update(); };
+  q('.solo').onclick = () => { p.solo = !p.solo; update(); };
+  q('.mute').onclick = () => { p.mute = !p.mute; update(); };
+  q('.wave').onclick = (e) => seek(e.offsetX / e.target.clientWidth * duration());
+  p.el = el; p.meter = q('.meter i'); p.canvas = q('.wave');
+  return el;
+}
+
+function update() {
+  const gains = currentGains();
+  people.forEach((p, i) => {
+    nodes[i].gain.setTargetAtTime(gains[i], ctx.currentTime, 0.01);   // short ramp, no clicks
+    const q = (s) => p.el.querySelector(s);
+    p.el.classList.toggle('off', gains[i] === 0);
+    q('.percent').textContent = Math.round(p.volume * 100) + '%';
+    q('.volume').style.setProperty('--fill', p.volume * 50 + '%');
+    q('.volume').setAttribute('aria-label', `Volume of ${p.name}`);
+    q('.solo').setAttribute('aria-pressed', p.solo);
+    q('.mute').setAttribute('aria-pressed', p.mute);
+    q('.save').href = `/api/jobs/${job}/files/person${p.id}.wav?download=${encodeURIComponent(p.name)}`;
+  });
+  const names = (key) => people.filter((p) => p[key]).map((p) => p.name.toUpperCase()).join(', ');
+  const solo = names('solo'), mute = names('mute');
+  $('readout').textContent = solo ? 'SOLO → ' + solo : mute ? 'MUTED → ' + mute : 'ALL VOICES';
+}
+
+$('export').onclick = async () => {
+  $('export').disabled = true;
+  $('mix-error').hidden = true;
+  try {
+    const reply = await fetch(`/api/jobs/${job}/export`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(people.map(({ volume, solo, mute }) => ({ volume, solo, mute }))),
+    });
+    if (!reply.ok) throw new Error((await reply.json()).detail);
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await reply.blob()), download: 'mute-mix.wav' });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  } catch (e) {
+    $('mix-error').textContent = 'Export failed. ' + e.message; $('mix-error').hidden = false;
+  }
+  $('export').disabled = false;
+};
+
+// ---------- drawing ----------
+function drawWave(p) {
+  const c = p.canvas, w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio;
+  if (!w) return;
+  const data = p.buffer.getChannelData(0), g = c.getContext('2d'), step = data.length / w;
+  const loudest = Math.max(...people.map((q) => q.peak ??= q.buffer.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0.01)));
+  const heights = p.heights = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    let top = 0;
+    for (let i = Math.floor(x * step); i < (x + 1) * step; i++) top = Math.max(top, Math.abs(data[i] || 0));
+    heights[x] = Math.max(1, top / loudest * h * 0.95);
+  }
+  p.paint = (at) => {
+    g.clearRect(0, 0, w, h);
+    for (let x = 0; x < w; x++) {
+      g.globalAlpha = x <= at * w ? 1 : 0.4;
+      g.fillStyle = p.color; g.fillRect(x, (h - heights[x]) / 2, 1, heights[x]);
+    }
+  };
+}
+addEventListener('resize', () => { if (!$('mixer').hidden) people.forEach(drawWave); });
+
+const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+function frame() {
+  requestAnimationFrame(frame);
+  if ($('mixer').hidden || !people.length) return;
+  if (playing && now() >= duration()) { stop(); position = duration(); }
+  const t = now(), video = $('video'), gains = currentGains();
+  // The audio clock is the master; the picture is pulled back if it drifts by more than two frames.
+  if (playing && t > 0.1 && !video.seeking && Math.abs(video.currentTime - t) > 0.08) video.currentTime = t;
+  if (document.activeElement !== $('seek') || playing) $('seek').value = t;
+  $('time').textContent = `${clock(t)} / ${clock(duration())}`;
+  for (const [i, p] of people.entries()) {
+    let sum = 0;
+    const data = p.buffer.getChannelData(0), at = Math.floor(t * RATE);
+    if (playing) for (let k = at; k < at + 800; k++) sum += (data[k] || 0) ** 2;
+    p.meter.style.transform = `scaleX(${Math.min(1, Math.sqrt(sum / 800) * gains[i] * 5)})`;
+    if (p.paint && p.painted !== t) { p.paint(t / duration()); p.painted = t; }
+  }
+  drawBoxes(t, gains);
+}
+function drawBoxes(t, gains) {
+  const c = $('overlay'), dpr = devicePixelRatio;
+  if (c.width !== c.clientWidth * dpr || c.height !== c.clientHeight * dpr) { c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; }
+  const g = c.getContext('2d'), s = Math.min(c.width / result.width, c.height / result.height);
+  const dx = (c.width - result.width * s) / 2, dy = (c.height - result.height * s) / 2;
+  g.clearRect(0, 0, c.width, c.height);
+  g.font = `700 ${14 * dpr}px "Segoe UI", system-ui, sans-serif`;
+  const index = Math.min(result.frames - 1, Math.floor(t * result.fps));
+  people.forEach((p, i) => {
+    const [x, y, w, h] = p.boxes[index];
+    const left = dx + x * s, top = dy + y * s;
+    g.globalAlpha = gains[i] ? 1 : 0.35;
+    g.strokeStyle = g.fillStyle = p.color; g.lineWidth = 2.5 * dpr;
+    g.strokeRect(left, top, w * s, h * s);
+    const width = g.measureText(p.name).width + 12 * dpr, label = Math.max(0, top - 22 * dpr);
+    g.fillRect(left - 1.25 * dpr, label, width, 22 * dpr);
+    g.fillStyle = '#101214'; g.fillText(p.name, left + 5 * dpr, label + 16 * dpr);
+  });
+}
+frame();
+</script>
+</body>
+</html>

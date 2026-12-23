@@ -1,0 +1,12 @@
+# Python 3.10 to 3.12. Tested with Python 3.11 on Windows 11.
+torch==2.16.0
+numpy==2.4.6
+mediapipe==1.5.0
+opencv-contrib-python==5.1.0.95
+fastapi==0.168.4
+uvicorn==0.58.0
+soundfile==0.14.0
+PyYAML==6.0.5
+einops==0.8.2
+# Bundles an ffmpeg program, used only when ffmpeg is not installed on the system.
+imageio-ffmpeg==0.8.2
