@@ -1,0 +1,10 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+models/*
+!models/.gitkeep
+samples/*
+!samples/README.md
+workspace/
+.pytest_cache/
