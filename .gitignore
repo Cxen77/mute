@@ -8,3 +8,4 @@ samples/*
 !samples/README.md
 workspace/
 .pytest_cache/
+research/weights/

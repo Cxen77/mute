@@ -1,0 +1,187 @@
+{
+ "unit": "SI-SDR improvement in dB, one number per voice, for each clip/condition",
+ "results": {
+  "one pass (before)": {
+   "two_people/loud": [
+    8.636,
+    6.515
+   ],
+   "three_takes_staggered_man/loud": [
+    5.945,
+    9.899,
+    7.214
+   ],
+   "three_takes_staggered_woman/loud": [
+    10.84,
+    6.421,
+    9.586
+   ],
+   "three_takes_same_man/loud": [
+    2.506,
+    -0.866,
+    -3.958
+   ],
+   "three_takes_same_woman/loud": [
+    5.001,
+    5.074,
+    3.319
+   ]
+  },
+  "second pass": {
+   "two_people/loud": [
+    9.874,
+    8.016
+   ],
+   "three_takes_staggered_man/loud": [
+    7.571,
+    11.901,
+    10.976
+   ],
+   "three_takes_staggered_woman/loud": [
+    10.644,
+    12.746,
+    10.153
+   ],
+   "three_takes_same_man/loud": [
+    2.218,
+    0.493,
+    -4.108
+   ],
+   "three_takes_same_woman/loud": [
+    4.326,
+    3.302,
+    7.992
+   ]
+  },
+  "one pass, half shared": {
+   "two_people/loud": [
+    7.5,
+    6.096
+   ],
+   "three_takes_staggered_man/loud": [
+    6.706,
+    11.209,
+    9.202
+   ],
+   "three_takes_staggered_woman/loud": [
+    9.064,
+    8.054,
+    8.777
+   ],
+   "three_takes_same_man/loud": [
+    2.996,
+    1.543,
+    -0.222
+   ],
+   "three_takes_same_woman/loud": [
+    5.164,
+    5.176,
+    4.666
+   ]
+  },
+  "second pass, half shared": {
+   "two_people/loud": [
+    7.994,
+    6.989
+   ],
+   "three_takes_staggered_man/loud": [
+    7.157,
+    11.935,
+    10.523
+   ],
+   "three_takes_staggered_woman/loud": [
+    9.093,
+    12.368,
+    10.204
+   ],
+   "three_takes_same_man/loud": [
+    2.657,
+    2.114,
+    -0.279
+   ],
+   "three_takes_same_woman/loud": [
+    4.453,
+    3.952,
+    6.886
+   ]
+  },
+  "second pass, a quarter shared": {
+   "two_people/loud": [
+    9.286,
+    7.711
+   ],
+   "three_takes_staggered_man/loud": [
+    7.688,
+    12.222,
+    10.867
+   ],
+   "three_takes_staggered_woman/loud": [
+    10.471,
+    12.738,
+    10.486
+   ],
+   "three_takes_same_man/loud": [
+    2.726,
+    2.054,
+    -1.256
+   ],
+   "three_takes_same_woman/loud": [
+    4.587,
+    3.834,
+    7.677
+   ]
+  },
+  "second pass, half, rest is a source": {
+   "two_people/loud": [
+    9.656,
+    7.742
+   ],
+   "three_takes_staggered_man/loud": [
+    7.684,
+    12.081,
+    10.787
+   ],
+   "three_takes_staggered_woman/loud": [
+    10.867,
+    12.733,
+    10.89
+   ],
+   "three_takes_same_man/loud": [
+    2.367,
+    0.828,
+    -3.462
+   ],
+   "three_takes_same_woman/loud": [
+    4.553,
+    3.742,
+    7.689
+   ]
+  },
+  "second pass, all, rest is a source": {
+   "two_people/loud": [
+    9.088,
+    7.283
+   ],
+   "three_takes_staggered_man/loud": [
+    7.608,
+    11.953,
+    10.48
+   ],
+   "three_takes_staggered_woman/loud": [
+    10.749,
+    12.54,
+    11.37
+   ],
+   "three_takes_same_man/loud": [
+    2.372,
+    0.979,
+    -3.08
+   ],
+   "three_takes_same_woman/loud": [
+    4.62,
+    4.012,
+    7.214
+   ]
+  }
+ }
+}

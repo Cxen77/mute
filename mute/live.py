@@ -2,7 +2,8 @@
 
 Every 0.4 s FALCON looks at the last 2 s and the newest 0.4 s of each voice is returned, minus
 80 ms at the very end where the result is less reliable. Only past sound is available, so live
-quality is lower than for a recorded video.
+quality is lower than for a recorded video. The second FALCON pass (see separate.py) runs whenever
+it fits into the 0.4 s.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ import soundfile as sf
 from .detect import MAX_PEOPLE, Face, FaceFinder, match_faces
 from .media import FPS, SAMPLE_RATE, _run_ffmpeg
 from .mouth import CROP, MOUTH_SCALE, crop_mouth
-from .separate import FADE, FRAME, Separator
+from .separate import FADE, FRAME, Separator, share_rest, without_others
 from .sync import MAX_OFFSET, SyncFinder, window_at
 
 WINDOW, HOP, GUARD = 50, 10, 2        # in frames of 40 ms: 2 s, 0.4 s, 80 ms
@@ -31,6 +32,7 @@ HISTORY = WINDOW + 2 * MAX_OFFSET      # frames kept, so sound and picture can b
 CONFIRM = 8                           # frames a new face must be seen before it gets a fader
 FORGET = 5 * FPS                      # frames a lost person keeps the fader
 FINDERS = 3                           # face tracking threads
+BUDGET = 0.85 * HOP / FPS             # seconds of work per step
 RECORD_FRAMES = 5 * 60 * FPS          # the recording keeps the first 5 minutes
 
 
@@ -192,7 +194,16 @@ class LiveSession:
                 tails = {}
             elif slots:
                 window = sound[a * FRAME:(a + WINDOW) * FRAME]
-                result = self._separator.step(np.repeat(window[None], len(slots), 0), mouths[:, m:m + WINDOW])
+                lips = self._separator.lips(mouths[:, m:m + WINDOW])
+                loaded = time.perf_counter()
+                result = self._separator.voices(np.repeat(window[None], len(slots), 0), lips)
+                one = time.perf_counter() - loaded
+                # While the lip sync search needs the time, it goes first: a wrong offset costs far more.
+                needed = one if self.sync.certain and self.sync.resting else 2 * one
+                if len(slots) > 1 and self._work.empty() and time.perf_counter() - began + needed < BUDGET:
+                    result = self._separator.voices(without_others(window, result), lips)
+                    header["again"] = True
+                result = share_rest(window, result)
                 last = (WINDOW - GUARD) * FRAME
                 voices = result[:, last - count * FRAME:last].copy()
                 for i, slot in enumerate(slots):
@@ -203,13 +214,13 @@ class LiveSession:
             header["skipped"] = self.skipped
             self.send(pack(header, voices))
             # Lip sync search in the time left before the next piece; at least one test until it is certain.
-            one = header.get("ms", 0) / 1000
             tested = False
-            while slots and one and self._work.empty() and not self.sync.resting:
-                if time.perf_counter() - began + one > 0.8 * HOP / FPS and (tested or self.sync.certain):
+            while "ms" in header and self._work.empty() and not self.sync.resting:
+                if time.perf_counter() - began + one > BUDGET and (tested or self.sync.certain):
                     break
                 self.sync.run_one(self._separator.step, sound, mouths)
                 tested = True
+
     def close(self) -> None:
         if self._closed:
             return

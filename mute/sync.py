@@ -13,8 +13,9 @@ import numpy as np
 
 FRAME = 640
 MAX_OFFSET = 8            # frames: +-320 ms
-REST_SECONDS = 20         # pause between checks once the offset is certain
+REST_SECONDS = 60         # pause between checks once the offset is certain
 QUIET = 0.004             # RMS below this is not speech
+GOOD = 7.0                # dB: voices that add up this well can only come from matching lips
 
 
 def window_at(offset: int, length: int, window: int) -> tuple[int, int]:
@@ -24,6 +25,61 @@ def window_at(offset: int, length: int, window: int) -> tuple[int, int]:
     """
     sound = length - max(0, offset) - window
     return sound, sound + offset
+
+
+def loud_places(mix: np.ndarray, frames: int, window: int, count: int) -> list[int]:
+    """Start frames of the loudest windows that do not overlap, away from the ends."""
+    power = np.convolve((mix[:frames * FRAME].reshape(frames, FRAME) ** 2).mean(axis=1), np.ones(window), "valid")
+    power = power[MAX_OFFSET:frames - window - MAX_OFFSET + 1].copy()
+    places = []
+    while len(places) < count and power.size and power.max() > window * QUIET ** 2:
+        start = int(power.argmax())
+        places.append(start + MAX_OFFSET)
+        power[max(0, start - window + 1):start + window] = 0
+    return places
+
+
+def find_offset(step, mix: np.ndarray, mouths: np.ndarray, places: int = 4, window: int = 50,
+                progress=lambda fraction: None) -> int:
+    """How many frames the picture of a recording is late; 0 unless another offset is clearly better.
+
+    mouths: (people, frames, 96, 96). step: Separator.step.
+    """
+    frames = min(mouths.shape[1], len(mix) // FRAME)
+    starts = loud_places(mix, frames, window, places)
+    if len(mouths) < 2 or not starts:
+        return 0
+    scores: dict[int, float] = {}
+
+    def test(k: int) -> float:
+        if k not in scores:
+            each = []
+            for s in starts:
+                sound = mix[s * FRAME:(s + window) * FRAME].astype(np.float32)
+                voices = step(np.repeat(sound[None], len(mouths), 0), mouths[:, s + k:s + k + window])
+                rest = sound - voices.sum(axis=0)
+                each.append(10 * np.log10((sound @ sound + 1e-9) / (rest @ rest + 1e-9)))
+            scores[k] = float(np.mean(each))
+            progress(min(1, len(scores) / (MAX_OFFSET + 3)))
+        return scores[k]
+
+    if test(0) >= GOOD:
+        return 0
+    for k in range(-MAX_OFFSET, MAX_OFFSET + 1, 2):
+        test(k)
+    best = max(scores, key=scores.get)
+    for k in (best - 1, best + 1):
+        if abs(k) <= MAX_OFFSET:
+            test(k)
+    best = max(scores, key=scores.get)
+    margin = scores[best] - max(v for k, v in scores.items() if abs(k - best) > 2)
+    return best if margin > 1.5 and scores[best] - scores[0] > 2.5 else 0
+
+
+def shift(mouths: np.ndarray, offset: int) -> np.ndarray:
+    """Mouth crops on the clock of the sound; the first or last picture is repeated at the end that has none."""
+    frames = mouths.shape[1]
+    return mouths[:, np.clip(np.arange(frames) + offset, 0, frames - 1)] if offset else mouths
 
 
 class SyncFinder:

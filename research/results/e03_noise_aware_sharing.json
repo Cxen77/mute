@@ -1,0 +1,1115 @@
+{
+ "unit": "SI-SDR improvement in dB, one number per voice, for each clip/condition",
+ "results": {
+  "one pass": {
+   "two_people/clean": [
+    11.006,
+    9.179
+   ],
+   "three_takes_staggered_man/clean": [
+    8.294,
+    2.914,
+    7.685
+   ],
+   "three_takes_staggered_woman/clean": [
+    12.39,
+    4.619,
+    8.995
+   ],
+   "three_takes_same_man/clean": [
+    1.209,
+    0.294,
+    -4.904
+   ],
+   "three_takes_same_woman/clean": [
+    4.074,
+    3.74,
+    2.506
+   ],
+   "two_people/room": [
+    7.304,
+    5.169
+   ],
+   "three_takes_staggered_man/room": [
+    8.849,
+    4.975,
+    5.83
+   ],
+   "three_takes_staggered_woman/room": [
+    9.732,
+    5.023,
+    5.93
+   ],
+   "three_takes_same_man/room": [
+    1.102,
+    1.793,
+    -1.027
+   ],
+   "three_takes_same_woman/room": [
+    4.709,
+    2.597,
+    2.673
+   ],
+   "two_people/hidden": [
+    8.504,
+    8.268
+   ],
+   "three_takes_staggered_man/hidden": [
+    6.3,
+    8.934,
+    8.278
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.104,
+    4.864,
+    7.037
+   ],
+   "three_takes_same_man/hidden": [
+    2.074,
+    -0.648,
+    -4.434
+   ],
+   "three_takes_same_woman/hidden": [
+    4.246,
+    4.32,
+    2.139
+   ]
+  },
+  "second pass x0.5": {
+   "two_people/clean": [
+    11.218,
+    11.311
+   ],
+   "three_takes_staggered_man/clean": [
+    11.29,
+    9.297,
+    9.26
+   ],
+   "three_takes_staggered_woman/clean": [
+    14.798,
+    12.253,
+    10.638
+   ],
+   "three_takes_same_man/clean": [
+    0.978,
+    0.64,
+    -4.158
+   ],
+   "three_takes_same_woman/clean": [
+    4.468,
+    2.888,
+    6.722
+   ],
+   "two_people/room": [
+    7.23,
+    5.852
+   ],
+   "three_takes_staggered_man/room": [
+    9.127,
+    7.621,
+    6.893
+   ],
+   "three_takes_staggered_woman/room": [
+    10.773,
+    8.314,
+    7.257
+   ],
+   "three_takes_same_man/room": [
+    2.198,
+    2.099,
+    -1.185
+   ],
+   "three_takes_same_woman/room": [
+    4.19,
+    3.472,
+    4.811
+   ],
+   "two_people/hidden": [
+    9.284,
+    9.594
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.303,
+    11.436,
+    10.519
+   ],
+   "three_takes_staggered_woman/hidden": [
+    10.796,
+    10.145,
+    8.734
+   ],
+   "three_takes_same_man/hidden": [
+    1.557,
+    -0.078,
+    -4.283
+   ],
+   "three_takes_same_woman/hidden": [
+    4.412,
+    3.166,
+    6.837
+   ]
+  },
+  "2nd, rest shared p1": {
+   "two_people/clean": [
+    11.539,
+    11.56
+   ],
+   "three_takes_staggered_man/clean": [
+    11.072,
+    11.301,
+    10.971
+   ],
+   "three_takes_staggered_woman/clean": [
+    17.435,
+    12.993,
+    13.41
+   ],
+   "three_takes_same_man/clean": [
+    2.667,
+    2.93,
+    0.055
+   ],
+   "three_takes_same_woman/clean": [
+    4.828,
+    4.593,
+    6.607
+   ],
+   "two_people/room": [
+    7.055,
+    5.647
+   ],
+   "three_takes_staggered_man/room": [
+    8.32,
+    7.281,
+    7.093
+   ],
+   "three_takes_staggered_woman/room": [
+    10.85,
+    8.543,
+    7.148
+   ],
+   "three_takes_same_man/room": [
+    2.108,
+    2.545,
+    0.966
+   ],
+   "three_takes_same_woman/room": [
+    4.393,
+    3.983,
+    4.236
+   ],
+   "two_people/hidden": [
+    7.205,
+    8.253
+   ],
+   "three_takes_staggered_man/hidden": [
+    7.696,
+    10.866,
+    11.082
+   ],
+   "three_takes_staggered_woman/hidden": [
+    8.726,
+    10.198,
+    8.835
+   ],
+   "three_takes_same_man/hidden": [
+    2.175,
+    2.746,
+    0.003
+   ],
+   "three_takes_same_woman/hidden": [
+    4.168,
+    4.506,
+    5.915
+   ]
+  },
+  "2nd, rest shared p1 x0.5": {
+   "two_people/clean": [
+    11.503,
+    11.528
+   ],
+   "three_takes_staggered_man/clean": [
+    11.648,
+    11.01,
+    10.421
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.516,
+    12.986,
+    12.965
+   ],
+   "three_takes_same_man/clean": [
+    2.677,
+    3.112,
+    -0.629
+   ],
+   "three_takes_same_woman/clean": [
+    5.001,
+    3.989,
+    6.977
+   ],
+   "two_people/room": [
+    7.201,
+    5.83
+   ],
+   "three_takes_staggered_man/room": [
+    8.944,
+    7.613,
+    7.07
+   ],
+   "three_takes_staggered_woman/room": [
+    10.963,
+    8.521,
+    7.41
+   ],
+   "three_takes_same_man/room": [
+    2.453,
+    2.716,
+    0.468
+   ],
+   "three_takes_same_woman/room": [
+    4.45,
+    3.869,
+    4.63
+   ],
+   "two_people/hidden": [
+    8.792,
+    9.476
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.655,
+    11.892,
+    11.167
+   ],
+   "three_takes_staggered_woman/hidden": [
+    10.627,
+    10.574,
+    9.462
+   ],
+   "three_takes_same_man/hidden": [
+    2.617,
+    2.602,
+    -0.373
+   ],
+   "three_takes_same_woman/hidden": [
+    4.66,
+    4.178,
+    6.8
+   ]
+  },
+  "2nd, p1, rest is a source x0.5": {
+   "two_people/clean": [
+    11.568,
+    11.546
+   ],
+   "three_takes_staggered_man/clean": [
+    11.72,
+    10.546,
+    10.117
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.93,
+    13.041,
+    13.425
+   ],
+   "three_takes_same_man/clean": [
+    2.248,
+    1.728,
+    -2.666
+   ],
+   "three_takes_same_woman/clean": [
+    4.974,
+    3.899,
+    6.826
+   ],
+   "two_people/room": [
+    7.17,
+    5.765
+   ],
+   "three_takes_staggered_man/room": [
+    9.042,
+    7.581,
+    6.999
+   ],
+   "three_takes_staggered_woman/room": [
+    11.103,
+    8.587,
+    7.357
+   ],
+   "three_takes_same_man/room": [
+    2.553,
+    2.535,
+    -0.017
+   ],
+   "three_takes_same_woman/room": [
+    4.395,
+    3.885,
+    4.53
+   ],
+   "two_people/hidden": [
+    8.744,
+    9.384
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.722,
+    11.71,
+    11.162
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.28,
+    10.613,
+    9.689
+   ],
+   "three_takes_same_man/hidden": [
+    2.269,
+    0.997,
+    -2.714
+   ],
+   "three_takes_same_woman/hidden": [
+    4.743,
+    4.238,
+    6.555
+   ]
+  },
+  "2nd, p1, rest is a source x1": {
+   "two_people/clean": [
+    11.571,
+    11.535
+   ],
+   "three_takes_staggered_man/clean": [
+    11.795,
+    10.299,
+    9.882
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.566,
+    12.994,
+    12.847
+   ],
+   "three_takes_same_man/clean": [
+    1.977,
+    1.431,
+    -3.161
+   ],
+   "three_takes_same_woman/clean": [
+    4.881,
+    3.713,
+    6.827
+   ],
+   "two_people/room": [
+    7.2,
+    5.793
+   ],
+   "three_takes_staggered_man/room": [
+    9.133,
+    7.626,
+    6.966
+   ],
+   "three_takes_staggered_woman/room": [
+    11.082,
+    8.566,
+    7.358
+   ],
+   "three_takes_same_man/room": [
+    2.543,
+    2.449,
+    -0.286
+   ],
+   "three_takes_same_woman/room": [
+    4.355,
+    3.812,
+    4.604
+   ],
+   "two_people/hidden": [
+    9.022,
+    9.507
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.731,
+    11.714,
+    11.027
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.32,
+    10.556,
+    9.585
+   ],
+   "three_takes_same_man/hidden": [
+    2.09,
+    0.702,
+    -3.248
+   ],
+   "three_takes_same_woman/hidden": [
+    4.711,
+    4.067,
+    6.653
+   ]
+  },
+  "2nd, p1, rest is a source x2": {
+   "two_people/clean": [
+    11.559,
+    11.518
+   ],
+   "three_takes_staggered_man/clean": [
+    11.773,
+    10.037,
+    9.684
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.141,
+    12.882,
+    12.193
+   ],
+   "three_takes_same_man/clean": [
+    1.702,
+    1.179,
+    -3.54
+   ],
+   "three_takes_same_woman/clean": [
+    4.775,
+    3.518,
+    6.817
+   ],
+   "two_people/room": [
+    7.224,
+    5.815
+   ],
+   "three_takes_staggered_man/room": [
+    9.172,
+    7.648,
+    6.941
+   ],
+   "three_takes_staggered_woman/room": [
+    11.035,
+    8.529,
+    7.338
+   ],
+   "three_takes_same_man/room": [
+    2.496,
+    2.351,
+    -0.553
+   ],
+   "three_takes_same_woman/room": [
+    4.311,
+    3.731,
+    4.668
+   ],
+   "two_people/hidden": [
+    9.219,
+    9.592
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.675,
+    11.677,
+    10.892
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.255,
+    10.463,
+    9.405
+   ],
+   "three_takes_same_man/hidden": [
+    1.92,
+    0.453,
+    -3.661
+   ],
+   "three_takes_same_woman/hidden": [
+    4.645,
+    3.868,
+    6.734
+   ]
+  },
+  "2nd, rest shared p2": {
+   "two_people/clean": [
+    11.462,
+    11.485
+   ],
+   "three_takes_staggered_man/clean": [
+    10.839,
+    11.05,
+    10.86
+   ],
+   "three_takes_staggered_woman/clean": [
+    17.339,
+    12.781,
+    13.225
+   ],
+   "three_takes_same_man/clean": [
+    2.249,
+    2.617,
+    -0.91
+   ],
+   "three_takes_same_woman/clean": [
+    4.42,
+    4.384,
+    6.466
+   ],
+   "two_people/room": [
+    7.026,
+    5.573
+   ],
+   "three_takes_staggered_man/room": [
+    8.022,
+    7.222,
+    6.933
+   ],
+   "three_takes_staggered_woman/room": [
+    10.782,
+    8.562,
+    7.065
+   ],
+   "three_takes_same_man/room": [
+    1.776,
+    2.348,
+    0.734
+   ],
+   "three_takes_same_woman/room": [
+    4.25,
+    3.923,
+    4.022
+   ],
+   "two_people/hidden": [
+    6.911,
+    8.074
+   ],
+   "three_takes_staggered_man/hidden": [
+    7.469,
+    10.638,
+    10.924
+   ],
+   "three_takes_staggered_woman/hidden": [
+    8.393,
+    9.953,
+    8.659
+   ],
+   "three_takes_same_man/hidden": [
+    1.838,
+    2.227,
+    -0.734
+   ],
+   "three_takes_same_woman/hidden": [
+    3.794,
+    4.282,
+    5.613
+   ]
+  },
+  "2nd, rest shared p2 x0.5": {
+   "two_people/clean": [
+    11.482,
+    11.505
+   ],
+   "three_takes_staggered_man/clean": [
+    11.574,
+    10.962,
+    10.414
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.56,
+    12.918,
+    13.041
+   ],
+   "three_takes_same_man/clean": [
+    2.523,
+    3.091,
+    -1.231
+   ],
+   "three_takes_same_woman/clean": [
+    4.858,
+    3.919,
+    6.958
+   ],
+   "two_people/room": [
+    7.19,
+    5.809
+   ],
+   "three_takes_staggered_man/room": [
+    8.836,
+    7.599,
+    7.013
+   ],
+   "three_takes_staggered_woman/room": [
+    10.962,
+    8.546,
+    7.408
+   ],
+   "three_takes_same_man/room": [
+    2.338,
+    2.657,
+    0.365
+   ],
+   "three_takes_same_woman/room": [
+    4.404,
+    3.861,
+    4.551
+   ],
+   "two_people/hidden": [
+    8.668,
+    9.427
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.638,
+    11.844,
+    11.123
+   ],
+   "three_takes_staggered_woman/hidden": [
+    10.503,
+    10.52,
+    9.419
+   ],
+   "three_takes_same_man/hidden": [
+    2.483,
+    2.261,
+    -0.798
+   ],
+   "three_takes_same_woman/hidden": [
+    4.499,
+    4.1,
+    6.706
+   ]
+  },
+  "2nd, p2, rest is a source x0.5": {
+   "two_people/clean": [
+    11.505,
+    11.46
+   ],
+   "three_takes_staggered_man/clean": [
+    11.827,
+    10.072,
+    9.699
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.778,
+    13.077,
+    13.085
+   ],
+   "three_takes_same_man/clean": [
+    1.511,
+    0.804,
+    -4.204
+   ],
+   "three_takes_same_woman/clean": [
+    4.611,
+    3.625,
+    6.67
+   ],
+   "two_people/room": [
+    7.169,
+    5.723
+   ],
+   "three_takes_staggered_man/room": [
+    9.143,
+    7.596,
+    6.867
+   ],
+   "three_takes_staggered_woman/room": [
+    11.15,
+    8.644,
+    7.366
+   ],
+   "three_takes_same_man/room": [
+    2.503,
+    2.287,
+    -0.585
+   ],
+   "three_takes_same_woman/room": [
+    4.174,
+    3.736,
+    4.514
+   ],
+   "two_people/hidden": [
+    8.758,
+    9.283
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.591,
+    11.554,
+    10.895
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.258,
+    10.513,
+    9.55
+   ],
+   "three_takes_same_man/hidden": [
+    1.605,
+    0.033,
+    -4.32
+   ],
+   "three_takes_same_woman/hidden": [
+    4.517,
+    3.963,
+    6.441
+   ]
+  },
+  "2nd, p2, rest is a source x1": {
+   "two_people/clean": [
+    11.516,
+    11.452
+   ],
+   "three_takes_staggered_man/clean": [
+    11.854,
+    9.931,
+    9.584
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.476,
+    13.028,
+    12.575
+   ],
+   "three_takes_same_man/clean": [
+    1.399,
+    0.768,
+    -4.243
+   ],
+   "three_takes_same_woman/clean": [
+    4.555,
+    3.52,
+    6.667
+   ],
+   "two_people/room": [
+    7.187,
+    5.741
+   ],
+   "three_takes_staggered_man/room": [
+    9.173,
+    7.62,
+    6.869
+   ],
+   "three_takes_staggered_woman/room": [
+    11.13,
+    8.623,
+    7.362
+   ],
+   "three_takes_same_man/room": [
+    2.501,
+    2.231,
+    -0.761
+   ],
+   "three_takes_same_woman/room": [
+    4.15,
+    3.682,
+    4.575
+   ],
+   "two_people/hidden": [
+    8.93,
+    9.367
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.584,
+    11.545,
+    10.823
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.23,
+    10.442,
+    9.452
+   ],
+   "three_takes_same_man/hidden": [
+    1.555,
+    -0.028,
+    -4.398
+   ],
+   "three_takes_same_woman/hidden": [
+    4.472,
+    3.856,
+    6.533
+   ]
+  },
+  "2nd, p2, rest is a source x2": {
+   "two_people/clean": [
+    11.522,
+    11.444
+   ],
+   "three_takes_staggered_man/clean": [
+    11.813,
+    9.788,
+    9.494
+   ],
+   "three_takes_staggered_woman/clean": [
+    16.14,
+    12.935,
+    12.011
+   ],
+   "three_takes_same_man/clean": [
+    1.299,
+    0.737,
+    -4.243
+   ],
+   "three_takes_same_woman/clean": [
+    4.513,
+    3.403,
+    6.677
+   ],
+   "two_people/room": [
+    7.202,
+    5.76
+   ],
+   "three_takes_staggered_man/room": [
+    9.181,
+    7.634,
+    6.877
+   ],
+   "three_takes_staggered_woman/room": [
+    11.09,
+    8.592,
+    7.334
+   ],
+   "three_takes_same_man/room": [
+    2.468,
+    2.184,
+    -0.902
+   ],
+   "three_takes_same_woman/room": [
+    4.136,
+    3.636,
+    4.626
+   ],
+   "two_people/hidden": [
+    9.072,
+    9.44
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.549,
+    11.524,
+    10.758
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.166,
+    10.369,
+    9.304
+   ],
+   "three_takes_same_man/hidden": [
+    1.525,
+    -0.07,
+    -4.422
+   ],
+   "three_takes_same_woman/hidden": [
+    4.43,
+    3.727,
+    6.618
+   ]
+  },
+  "mean of 1+2, rest shared p1": {
+   "two_people/clean": [
+    11.383,
+    11.405
+   ],
+   "three_takes_staggered_man/clean": [
+    10.434,
+    11.322,
+    10.934
+   ],
+   "three_takes_staggered_woman/clean": [
+    15.135,
+    11.072,
+    10.493
+   ],
+   "three_takes_same_man/clean": [
+    3.271,
+    3.444,
+    0.5
+   ],
+   "three_takes_same_woman/clean": [
+    5.444,
+    5.067,
+    6.209
+   ],
+   "two_people/room": [
+    7.017,
+    5.691
+   ],
+   "three_takes_staggered_man/room": [
+    8.184,
+    7.223,
+    7.136
+   ],
+   "three_takes_staggered_woman/room": [
+    10.287,
+    7.915,
+    6.543
+   ],
+   "three_takes_same_man/room": [
+    2.363,
+    2.854,
+    0.926
+   ],
+   "three_takes_same_woman/room": [
+    4.513,
+    4.112,
+    4.324
+   ],
+   "two_people/hidden": [
+    7.141,
+    8.208
+   ],
+   "three_takes_staggered_man/hidden": [
+    7.759,
+    10.83,
+    11.011
+   ],
+   "three_takes_staggered_woman/hidden": [
+    8.502,
+    9.464,
+    7.595
+   ],
+   "three_takes_same_man/hidden": [
+    2.606,
+    2.867,
+    0.409
+   ],
+   "three_takes_same_woman/hidden": [
+    4.895,
+    4.822,
+    5.601
+   ]
+  },
+  "mean of 1+2, p1, rest is a source x1": {
+   "two_people/clean": [
+    11.541,
+    11.222
+   ],
+   "three_takes_staggered_man/clean": [
+    11.091,
+    9.21,
+    9.513
+   ],
+   "three_takes_staggered_woman/clean": [
+    15.131,
+    10.603,
+    11.109
+   ],
+   "three_takes_same_man/clean": [
+    2.788,
+    2.227,
+    -2.517
+   ],
+   "three_takes_same_woman/clean": [
+    5.5,
+    4.49,
+    6.001
+   ],
+   "two_people/room": [
+    7.235,
+    5.735
+   ],
+   "three_takes_staggered_man/room": [
+    9.073,
+    7.421,
+    6.919
+   ],
+   "three_takes_staggered_woman/room": [
+    10.598,
+    7.829,
+    6.791
+   ],
+   "three_takes_same_man/room": [
+    2.557,
+    2.822,
+    -0.048
+   ],
+   "three_takes_same_woman/room": [
+    4.765,
+    3.788,
+    4.46
+   ],
+   "two_people/hidden": [
+    8.694,
+    9.291
+   ],
+   "three_takes_staggered_man/hidden": [
+    8.35,
+    11.486,
+    10.566
+   ],
+   "three_takes_staggered_woman/hidden": [
+    11.082,
+    9.532,
+    8.683
+   ],
+   "three_takes_same_man/hidden": [
+    2.878,
+    1.331,
+    -2.606
+   ],
+   "three_takes_same_woman/hidden": [
+    5.29,
+    4.8,
+    5.714
+   ]
+  },
+  "one pass, p1, rest is a source x1": {
+   "two_people/clean": [
+    11.433,
+    10.61
+   ],
+   "three_takes_staggered_man/clean": [
+    9.212,
+    3.689,
+    8.687
+   ],
+   "three_takes_staggered_woman/clean": [
+    13.212,
+    6.838,
+    9.681
+   ],
+   "three_takes_same_man/clean": [
+    2.86,
+    1.806,
+    -2.88
+   ],
+   "three_takes_same_woman/clean": [
+    4.886,
+    4.477,
+    4.414
+   ],
+   "two_people/room": [
+    7.249,
+    5.563
+   ],
+   "three_takes_staggered_man/room": [
+    8.962,
+    5.832,
+    6.51
+   ],
+   "three_takes_staggered_woman/room": [
+    10.042,
+    6.456,
+    6.242
+   ],
+   "three_takes_same_man/room": [
+    2.169,
+    2.57,
+    -0.242
+   ],
+   "three_takes_same_woman/room": [
+    4.864,
+    3.249,
+    3.92
+   ],
+   "two_people/hidden": [
+    8.285,
+    8.872
+   ],
+   "three_takes_staggered_man/hidden": [
+    7.754,
+    9.429,
+    9.158
+   ],
+   "three_takes_staggered_woman/hidden": [
+    10.78,
+    6.927,
+    7.738
+   ],
+   "three_takes_same_man/hidden": [
+    2.94,
+    0.804,
+    -2.606
+   ],
+   "three_takes_same_woman/hidden": [
+    5.016,
+    4.732,
+    3.803
+   ]
+  }
+ }
+}

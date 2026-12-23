@@ -1,0 +1,229 @@
+{
+ "unit": "SI-SDR improvement in dB, one number per voice, for each clip/condition",
+ "results": {
+  "one pass (before)": {
+   "check_two_people/clean": [
+    7.143,
+    8.923
+   ],
+   "check_two_men/clean": [
+    5.24,
+    4.281
+   ],
+   "check_three_people/clean": [
+    5.674,
+    11.309,
+    5.444
+   ],
+   "check_three_takes_staggered/clean": [
+    4.137,
+    6.482,
+    5.946
+   ],
+   "check_two_people/room": [
+    5.395,
+    5.135
+   ],
+   "check_two_men/room": [
+    4.031,
+    2.953
+   ],
+   "check_three_people/room": [
+    6.005,
+    5.855,
+    3.837
+   ],
+   "check_three_takes_staggered/room": [
+    4.041,
+    5.044,
+    6.165
+   ],
+   "check_two_people/hidden": [
+    6.172,
+    8.832
+   ],
+   "check_two_men/hidden": [
+    4.91,
+    3.652
+   ],
+   "check_three_people/hidden": [
+    5.96,
+    11.4,
+    4.027
+   ],
+   "check_three_takes_staggered/hidden": [
+    4.161,
+    7.041,
+    6.665
+   ]
+  },
+  "one pass, half of the rest shared": {
+   "check_two_people/clean": [
+    8.184,
+    9.122
+   ],
+   "check_two_men/clean": [
+    5.766,
+    5.325
+   ],
+   "check_three_people/clean": [
+    6.643,
+    11.244,
+    6.72
+   ],
+   "check_three_takes_staggered/clean": [
+    6.508,
+    8.143,
+    7.755
+   ],
+   "check_two_people/room": [
+    5.628,
+    5.112
+   ],
+   "check_two_men/room": [
+    4.097,
+    3.401
+   ],
+   "check_three_people/room": [
+    6.152,
+    5.927,
+    4.904
+   ],
+   "check_three_takes_staggered/room": [
+    5.697,
+    6.097,
+    6.503
+   ],
+   "check_two_people/hidden": [
+    6.599,
+    8.919
+   ],
+   "check_two_men/hidden": [
+    5.516,
+    4.498
+   ],
+   "check_three_people/hidden": [
+    6.487,
+    11.153,
+    5.189
+   ],
+   "check_three_takes_staggered/hidden": [
+    6.313,
+    8.485,
+    8.002
+   ]
+  },
+  "second pass only": {
+   "check_two_people/clean": [
+    8.268,
+    9.478
+   ],
+   "check_two_men/clean": [
+    6.249,
+    5.839
+   ],
+   "check_three_people/clean": [
+    7.896,
+    11.577,
+    8.855
+   ],
+   "check_three_takes_staggered/clean": [
+    9.488,
+    6.989,
+    8.272
+   ],
+   "check_two_people/room": [
+    5.654,
+    5.277
+   ],
+   "check_two_men/room": [
+    4.717,
+    3.27
+   ],
+   "check_three_people/room": [
+    6.437,
+    6.012,
+    6.678
+   ],
+   "check_three_takes_staggered/room": [
+    8.278,
+    6.866,
+    5.878
+   ],
+   "check_two_people/hidden": [
+    6.903,
+    9.254
+   ],
+   "check_two_men/hidden": [
+    6.181,
+    5.194
+   ],
+   "check_three_people/hidden": [
+    7.455,
+    11.703,
+    6.223
+   ],
+   "check_three_takes_staggered/hidden": [
+    8.63,
+    8.221,
+    7.533
+   ]
+  },
+  "second pass + half shared (chosen)": {
+   "check_two_people/clean": [
+    8.866,
+    9.516
+   ],
+   "check_two_men/clean": [
+    6.28,
+    6.162
+   ],
+   "check_three_people/clean": [
+    8.479,
+    11.837,
+    9.311
+   ],
+   "check_three_takes_staggered/clean": [
+    10.109,
+    8.337,
+    9.309
+   ],
+   "check_two_people/room": [
+    5.786,
+    5.137
+   ],
+   "check_two_men/room": [
+    4.292,
+    3.458
+   ],
+   "check_three_people/room": [
+    6.696,
+    5.994,
+    6.875
+   ],
+   "check_three_takes_staggered/room": [
+    8.233,
+    6.986,
+    6.396
+   ],
+   "check_two_people/hidden": [
+    6.987,
+    8.947
+   ],
+   "check_two_men/hidden": [
+    6.008,
+    5.181
+   ],
+   "check_three_people/hidden": [
+    7.765,
+    11.637,
+    6.923
+   ],
+   "check_three_takes_staggered/hidden": [
+    8.889,
+    9.143,
+    8.374
+   ]
+  }
+ }
+}

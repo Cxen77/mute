@@ -1,0 +1,14 @@
+{
+ "true offset": -5,
+ "found": {
+  "two_people": -5,
+  "three_takes_staggered_man": -5,
+  "three_takes_staggered_woman": -5,
+  "three_takes_same_man": 0,
+  "three_takes_same_woman": 0,
+  "check_two_people": -4,
+  "check_two_men": -4,
+  "check_three_people": -5,
+  "check_three_takes_staggered": -4
+ }
+}

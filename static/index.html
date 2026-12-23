@@ -216,11 +216,15 @@ async function finishJob(id) {
   await openMixer();
 }
 
+let peopleSeen = 1;
 function drawSteps({ stage, fraction }) {
   const steps = [['models', 'Models'], ['prepare', 'Audio and video'], ['faces', 'Face and lip tracking'], ['mouths', 'Mouth crops']];
   const person = /^person(\d)$/.exec(stage);
   // The number of people is only known once FALCON starts on them, so later people appear as they begin.
-  for (let i = 1; i <= (person ? +person[1] : 1); i++) steps.push(['person' + i, `FALCON: person ${i}`]);
+  peopleSeen = person ? +person[1] : stage === 'again' ? peopleSeen : 1;
+  steps.push(['sync', 'Lip sync check']);
+  for (let i = 1; i <= peopleSeen; i++) steps.push(['person' + i, `FALCON: person ${i}`]);
+  if (stage === 'again' || peopleSeen > 1) steps.push(['again', 'FALCON: second pass']);
   const now = steps.findIndex(([id]) => id === stage);
   $('steps').replaceChildren(...steps.map(([, label], i) => {
     const li = document.createElement('li');
@@ -436,6 +440,7 @@ function drawBoxes(width, height, gains, boxOf, picture) {
   const dx = (c.width - width * s) / 2, dy = (c.height - height * s) / 2;
   g.clearRect(0, 0, c.width, c.height);
   g.font = `600 ${15 * dpr}px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif`;
+  g.globalAlpha = 1;                                           // the last muted person left it dimmed
   if (picture) g.drawImage(picture, dx, dy, width * s, height * s);
   people.forEach((p, i) => {
     const box = boxOf(p);

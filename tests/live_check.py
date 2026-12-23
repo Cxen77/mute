@@ -38,7 +38,7 @@ async def run(args) -> None:
     clean = [sf.read(p, dtype="float32")[0][:count * FRAME] for p in sorted(args.sample.glob("clean*.wav"))]
     total = count * args.loops
     voices = np.zeros((5, (total + 20) * FRAME), np.float32)
-    sent_at, delays, steps, offsets, last = {}, [], [], [], {}
+    sent_at, delays, steps, again, offsets, last = {}, [], [], [], [], {}
 
     async with websockets.connect(args.url + "/api/live", origin=args.url.replace("ws", "http", 1),
                                   max_size=None) as socket:
@@ -65,6 +65,8 @@ async def run(args) -> None:
                         voices[slot, first * FRAME:(first + n) * FRAME] = voice
                 if "ms" in header:
                     steps.append(header["ms"])
+                    if first >= (args.loops - 1) * count:
+                        again.append("again" in header)
                 if not offsets or offsets[-1][1] != header["offset"]:
                     offsets.append((round(max(first, 0) / 25, 1), header["offset"]))
 
@@ -88,6 +90,7 @@ async def run(args) -> None:
     print(f"  offsets used (from second, frames): {offsets}")
     print(f"  delay until a voice comes back: median {np.median(delays):.2f} s, worst {max(delays[3:]):.2f} s; "
           f"FALCON {np.median(steps):.0f} ms per 0.4 s; dropped pieces {last['skipped']}")
+    print(f"  second pass in {np.mean(again):.0%} of the scored steps")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import soundfile as sf
 
-from . import detect, media, mouth
+from . import detect, media, mouth, sync
 from .models import ensure_models
 from .separate import Separator
 
@@ -27,7 +27,7 @@ def get_separator(device: str = "auto") -> Separator:
 
 
 def process(video: Path, out: Path, device: str = "auto", report=lambda stage, fraction, text: None) -> dict:
-    """report(stage, fraction, text): stage is models, prepare, faces, mouths or person1, person2, ..."""
+    """report(stage, fraction, text): stage is models, prepare, faces, mouths, sync, person1, person2, ... or again (second pass)"""
     started = time.perf_counter()
     timings: dict[str, float] = {}
 
@@ -61,12 +61,25 @@ def process(video: Path, out: Path, device: str = "auto", report=lambda stage, f
     boxes = [mouth.face_boxes(track, count) for track in tracks]
     height, width = _save_thumbnail(out, boxes, tracks, count)
 
-    report("person1", 0, "Loading FALCON")
-    separator = get_separator(device)
-    lap("load_falcon")
     for i, crop in enumerate(crops, 1):
         np.save(out / f"mouth{i}.npy", crop)
-        voice = separator.extract(mix, crop, lambda f: report(f"person{i}", f, f"FALCON: extracting person {i}"))
+
+    report("sync", 0, "Loading FALCON")
+    separator = get_separator(device)
+    lap("load_falcon")
+    crops = np.stack(crops)
+    offset = sync.find_offset(separator.step, mix, crops, places=2 if separator.device == "cpu" else 4,
+                              progress=lambda f: report("sync", f, "Checking that lips and sound match"))
+    crops = sync.shift(crops, offset)
+    lap("sync")
+
+    def heard(person: int, again: bool, fraction: float) -> None:
+        if again:
+            report("again", (person - 1 + fraction) / len(crops), f"FALCON: second pass, person {person}")
+        else:
+            report(f"person{person}", fraction, f"FALCON: extracting person {person}")
+
+    for i, voice in enumerate(separator.separate(mix, crops, heard), 1):
         sf.write(out / f"person{i}.wav", voice, media.SAMPLE_RATE, subtype="FLOAT")
     lap("falcon")
 
@@ -78,7 +91,7 @@ def process(video: Path, out: Path, device: str = "auto", report=lambda stage, f
                    for i, (track, box) in enumerate(zip(tracks, boxes), 1)],
         "width": width, "height": height, "fps": media.FPS, "frames": count,
         "samples": len(mix), "duration": len(mix) / media.SAMPLE_RATE,
-        "device": separator.device, "timings": timings,
+        "offset": offset, "device": separator.device, "timings": timings,
         "seconds": round(time.perf_counter() - started, 2),
     }
     (out / "result.json").write_text(json.dumps(result), encoding="utf-8")

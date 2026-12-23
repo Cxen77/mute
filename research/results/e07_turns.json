@@ -1,0 +1,313 @@
+{
+ "unit": "SI-SDR improvement in dB, one number per voice, for each clip/condition",
+ "results": {
+  "one pass (before)": {
+   "two_people/turns": [
+    12.372,
+    10.59
+   ],
+   "three_takes_staggered_man/turns": [
+    6.637,
+    1.101,
+    2.02
+   ],
+   "three_takes_staggered_woman/turns": [
+    7.592,
+    7.467,
+    10.174
+   ],
+   "three_takes_same_man/turns": [
+    3.538,
+    0.362,
+    -5.141
+   ],
+   "three_takes_same_woman/turns": [
+    6.413,
+    3.602,
+    3.027
+   ]
+  },
+  "one pass (before) | leak": {
+   "all": [
+    -27.26,
+    -8.29,
+    -16.91,
+    -27.52,
+    -37.97,
+    -15.76,
+    -19.98,
+    -28.73,
+    -24.67,
+    -33.26,
+    -34.33,
+    -33.19,
+    -35.34,
+    -31.22
+   ]
+  },
+  "second pass": {
+   "two_people/turns": [
+    12.223,
+    12.385
+   ],
+   "three_takes_staggered_man/turns": [
+    7.998,
+    4.662,
+    10.822
+   ],
+   "three_takes_staggered_woman/turns": [
+    14.109,
+    10.555,
+    8.609
+   ],
+   "three_takes_same_man/turns": [
+    2.363,
+    2.19,
+    -3.545
+   ],
+   "three_takes_same_woman/turns": [
+    6.536,
+    4.559,
+    6.992
+   ]
+  },
+  "second pass | leak": {
+   "all": [
+    -30.61,
+    -11.88,
+    -16.19,
+    -28.98,
+    -34.92,
+    -33.19,
+    -29.09,
+    -32.65,
+    -29.17,
+    -35.07,
+    -38.94,
+    -38.24,
+    -37.87,
+    -38.51
+   ]
+  },
+  "one pass, half shared": {
+   "two_people/turns": [
+    12.698,
+    11.615
+   ],
+   "three_takes_staggered_man/turns": [
+    8.181,
+    6.549,
+    8.439
+   ],
+   "three_takes_staggered_woman/turns": [
+    9.433,
+    9.078,
+    10.849
+   ],
+   "three_takes_same_man/turns": [
+    4.563,
+    3.209,
+    -0.569
+   ],
+   "three_takes_same_woman/turns": [
+    6.775,
+    5.308,
+    5.601
+   ]
+  },
+  "one pass, half shared | leak": {
+   "all": [
+    -27.42,
+    -10.3,
+    -15.15,
+    -27.1,
+    -38.19,
+    -18.6,
+    -22.57,
+    -29.89,
+    -18.79,
+    -33.3,
+    -32.7,
+    -32.49,
+    -35.38,
+    -31.0
+   ]
+  },
+  "second pass, half shared": {
+   "two_people/turns": [
+    12.436,
+    12.557
+   ],
+   "three_takes_staggered_man/turns": [
+    9.502,
+    8.252,
+    12.915
+   ],
+   "three_takes_staggered_woman/turns": [
+    15.443,
+    11.963,
+    11.709
+   ],
+   "three_takes_same_man/turns": [
+    3.829,
+    4.073,
+    0.017
+   ],
+   "three_takes_same_woman/turns": [
+    6.964,
+    5.623,
+    8.001
+   ]
+  },
+  "second pass, half shared | leak": {
+   "all": [
+    -29.99,
+    -12.22,
+    -16.17,
+    -27.48,
+    -35.71,
+    -30.65,
+    -26.57,
+    -32.8,
+    -24.32,
+    -32.01,
+    -33.24,
+    -33.42,
+    -36.81,
+    -33.87
+   ]
+  },
+  "second pass, a quarter shared": {
+   "two_people/turns": [
+    12.359,
+    12.489
+   ],
+   "three_takes_staggered_man/turns": [
+    8.944,
+    6.661,
+    12.027
+   ],
+   "three_takes_staggered_woman/turns": [
+    14.891,
+    11.372,
+    10.265
+   ],
+   "three_takes_same_man/turns": [
+    3.388,
+    3.568,
+    -1.151
+   ],
+   "three_takes_same_woman/turns": [
+    6.835,
+    5.156,
+    7.602
+   ]
+  },
+  "second pass, a quarter shared | leak": {
+   "all": [
+    -30.3,
+    -12.05,
+    -16.18,
+    -28.22,
+    -35.4,
+    -31.95,
+    -27.8,
+    -32.9,
+    -27.07,
+    -33.51,
+    -36.5,
+    -36.1,
+    -37.43,
+    -36.26
+   ]
+  },
+  "second pass, half, rest is a source": {
+   "two_people/turns": [
+    12.415,
+    12.529
+   ],
+   "three_takes_staggered_man/turns": [
+    8.459,
+    5.462,
+    11.472
+   ],
+   "three_takes_staggered_woman/turns": [
+    14.993,
+    11.285,
+    9.554
+   ],
+   "three_takes_same_man/turns": [
+    3.035,
+    2.483,
+    -2.985
+   ],
+   "three_takes_same_woman/turns": [
+    6.804,
+    4.996,
+    7.402
+   ]
+  },
+  "second pass, half, rest is a source | leak": {
+   "all": [
+    -30.16,
+    -12.19,
+    -16.18,
+    -28.0,
+    -35.32,
+    -32.1,
+    -27.8,
+    -33.2,
+    -28.21,
+    -33.74,
+    -38.21,
+    -37.49,
+    -37.6,
+    -37.38
+   ]
+  },
+  "second pass, all, rest is a source": {
+   "two_people/turns": [
+    12.44,
+    12.574
+   ],
+   "three_takes_staggered_man/turns": [
+    8.749,
+    6.061,
+    11.925
+   ],
+   "three_takes_staggered_woman/turns": [
+    15.59,
+    11.867,
+    10.241
+   ],
+   "three_takes_same_man/turns": [
+    3.491,
+    2.56,
+    -2.662
+   ],
+   "three_takes_same_woman/turns": [
+    6.949,
+    5.335,
+    7.636
+   ]
+  },
+  "second pass, all, rest is a source | leak": {
+   "all": [
+    -29.69,
+    -12.5,
+    -16.15,
+    -27.09,
+    -35.62,
+    -31.07,
+    -26.62,
+    -33.58,
+    -27.27,
+    -32.5,
+    -37.41,
+    -36.71,
+    -37.29,
+    -36.29
+   ]
+  }
+ }
+}

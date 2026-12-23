@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -58,6 +59,33 @@ class Windows(unittest.TestCase):
             pieces = [signal[s * separate.FRAME:(s + separate.WINDOW) * separate.FRAME] for s in starts]
             joined = separate.join(pieces, starts, frames, separate.WINDOW, separate.GUARD)
             np.testing.assert_allclose(joined, signal, atol=1e-5)
+
+
+class SecondPass(unittest.TestCase):
+    def setUp(self):
+        self.noise = np.random.default_rng(0).standard_normal((3, 40000)).astype(np.float32)
+
+    def test_voices_that_already_add_up_are_not_changed(self):
+        np.testing.assert_allclose(separate.share_rest(self.noise.sum(0), self.noise), self.noise, atol=1e-5)
+
+    def test_half_of_the_missing_sound_comes_back(self):
+        mix = self.noise.sum(0)
+        rest = mix - separate.share_rest(mix, 0.8 * self.noise).sum(0)
+        np.testing.assert_allclose(rest, 0.1 * mix, atol=1e-5)
+
+    def test_long_recordings_are_shared_without_seams(self):
+        mix, voices = self.noise.sum(0), 0.8 * self.noise
+        whole = separate.share_rest(mix, voices)
+        with mock.patch.object(separate, "SHARE_BLOCK", 128 * 50):
+            np.testing.assert_allclose(separate.share_rest(mix, voices), whole, atol=1e-5)
+
+    def test_one_person_alone_gets_no_background_back(self):
+        np.testing.assert_array_equal(separate.share_rest(self.noise[0], self.noise[1:2]), self.noise[1:2])
+
+    def test_second_pass_input_keeps_the_own_voice(self):
+        voices = np.eye(3, dtype=np.float32)
+        np.testing.assert_array_equal(separate.without_others(voices.sum(0), voices),
+                                      [[1, 0.5, 0.5], [0.5, 1, 0.5], [0.5, 0.5, 1]])
 
 
 class Tracking(unittest.TestCase):

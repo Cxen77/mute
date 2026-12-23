@@ -37,6 +37,11 @@ SETS = {
     "three_takes_staggered_man": [(1, 0, 0), (1, 1, 1), (1, 2, 2)],
     "three_takes_staggered_woman": [(4, 0, 0), (4, 1, 1), (4, 2, 2)],
     "two_people": [(2, 0, 0), (7, 0, 0)],
+    # Held out: never used to choose settings, only to check them.
+    "check_two_people": [(5, 0, 0), (11, 0, 0)],
+    "check_two_men": [(3, 0, 0), (10, 0, 0)],
+    "check_three_people": [(6, 0, 0), (18, 0, 0), (12, 0, 0)],
+    "check_three_takes_staggered": [(14, 0, 0), (14, 1, 1), (14, 2, 2)],
 }
 
 
