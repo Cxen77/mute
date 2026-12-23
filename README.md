@@ -1,10 +1,10 @@
 # Mute
 
-A mute button for people. Open a recorded video where 2 or 3 people talk at the same time, and get a
-volume fader, a Solo button and a Mute button for each person.
+A mute button for people. Open a video where 2 or 3 people talk at the same time, or go live with your camera or an
+online meeting, and get a volume fader, a Solo button and a Mute button for each person.
 
 Mute watches each person's lips and uses them to pull that person's voice out of the single mixed
-audio track. It works on recorded video, not live. Everything runs on your own computer: no cloud, no account, no API key.
+audio track. Everything runs on your own computer: no cloud, no account, no API key.
 
 ## Setup (Windows)
 
@@ -25,13 +25,13 @@ The last command downloads the three models (51 MB) into `models/`. After that, 
 
 ffmpeg: if it is installed, Mute uses it. If not, Mute uses the copy that comes with `requirements.txt`.
 
-**Optional, for an NVIDIA graphics card** (a large download, but about 5 times faster in our test):
+**For an NVIDIA graphics card** (a large download). Live mode needs this. Recorded videos are about 5 times faster with it:
 
 ```powershell
 .venv\Scripts\python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
 ```
 
-Mute then uses the graphics card by itself. Without one it uses the CPU.
+Mute then uses the graphics card by itself. Without one, recorded videos still work on the CPU.
 
 macOS and Linux should work with `python3.11 -m venv .venv` and `.venv/bin/python`, but this has not been tested.
 
@@ -48,6 +48,18 @@ Your browser opens http://127.0.0.1:8000. Choose a video, press **Process**, the
 - Without the browser: `.venv\Scripts\python -m mute.pipeline video.mp4 output_folder`
 
 Processed videos are kept in `workspace/jobs/` and deleted the next time Mute starts. Save what you want to keep.
+
+### Go live
+
+Use Chrome or Edge.
+
+- **Go live with meeting tab:** join the meeting in a browser tab, for example Google Meet or Zoom in the browser. Press the button,
+  pick that tab, and turn on "Also share tab audio". Chrome is asked to silence the original tab, so you hear only the version from Mute.
+- **Go live with camera:** for people in front of your camera. Use headphones, otherwise the microphone hears the result again.
+
+You hear and see everything about 0.8 seconds late. For the first 10 seconds or so, Mute is still working out how far lips and sound are
+apart, and voices may sound wrong. The status line says when they are matched. **Stop and open in mixer** opens the first 5 minutes
+of the session as a normal recording, separated again in better quality. Ask people before you record them.
 
 ### Tips for a good result
 
@@ -67,6 +79,11 @@ Processed videos are kept in `workspace/jobs/` and deleted the next time Mute st
 
 Loud mixes go through a **soft clip**: sound below 80% of full scale is not changed, and anything above it is bent
 smoothly so it never passes 100%. Playback and export use the same formula. Exported mixes are 16 kHz mono WAV, because that is what FALCON produces.
+
+**Live mode** does the same on a moving window. The browser sends 25 pictures and the sound each second. Every 0.4 seconds FALCON
+looks at the last 2 seconds and returns the newest part. In our test, separation broke down when lips and sound were 80 ms apart, and
+cameras and meetings are often further off. So Mute keeps testing different offsets in the background. With the right offset, the separated
+voices add up to the original sound again, and that is how it finds it (up to 320 ms either way).
 
 ## Test results
 
@@ -100,6 +117,19 @@ Takes with different words and rhythm work much better.
 | CPU only | Passed. 51 s through the app for a 15 s clip with 3 people. 28 to 35 s from the command line. |
 | Graphics card | Passed. 10 s for the same clip, with the same quality. |
 
+### Live mode
+
+The same clips were streamed to Mute at real speed on the RTX 4060. The picture was shifted on purpose, to test the lip sync.
+
+| Stream | Improvement | Delay from server | Pieces dropped |
+|---|---|---|---|
+| Two people, picture 120 ms late | 4.8 to 5.2 dB (recorded: 10.1 dB) | 0.7 s | 0 |
+| Same man 3 times, picture 80 ms early | 7.7 dB (recorded: 6.2 dB) | 0.75 s | 0 |
+
+In the browser the full delay was 0.8 s with 3 people. The right offset was found after about 11 seconds.
+
+**Not tested:** a real camera, a real Google Meet or Zoom call, or sessions longer than about 30 seconds. In the browser test, a clip took the place of the camera.
+
 Repeat the tests:
 
 ```powershell
@@ -107,6 +137,13 @@ Repeat the tests:
 .venv\Scripts\python tests\make_test_clips.py
 .venv\Scripts\python -m mute.pipeline samples\two_people.mp4 workspace\two_people
 .venv\Scripts\python tests\evaluate.py samples\two_people workspace\two_people
+.venv\Scripts\python tests\live_check.py samples\two_people --late 3
+```
+
+The last one needs Mute running in a second PowerShell window.
+
+```powershell
+.venv\Scripts\python app.py --no-browser
 ```
 
 ## Limits
@@ -115,15 +152,18 @@ Repeat the tests:
 - A person whose mouth is hidden, turned away or very small is separated badly.
 - Tracking follows positions, not identities. If two people swap places, or the video cuts to another shot, tracks can get mixed up.
 - Background noise and music are not a separate track.
-- Not real time. Live use is the next challenge, not a feature.
+- In a recorded video, lips and sound must match within about 40 ms. Only live mode corrects this by itself.
+- Live mode: people with their camera off, or outside the picture, cannot be heard. It separates two people less well than recorded mode.
+- Live mode needs an NVIDIA graphics card.
 
 ## Differences from the brief
 
-[BUILD.md](BUILD.md) is the original brief. Three things were changed after measuring:
+[BUILD.md](BUILD.md) is the original brief. What changed:
 
 - **Mouth crop:** 2.13 x mouth width instead of about 1.6 x. FALCON's own tracker uses this framing, and it scored better: 10.6 against 9.8 dB with two people.
 - **Window length:** FALCON's `infer()` only accepts 2 seconds. Mute runs the same model on 10 second windows that overlap by 2 seconds.
   With two people, 2 second windows gave 7.5 dB, and a single 10 second pass gave 10.6 dB.
+- **Live mode:** out of scope in the brief, added later.
 - **Name:** Project Phantom became Mute.
 
 ## Vision

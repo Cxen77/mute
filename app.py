@@ -41,6 +41,7 @@ worker = ThreadPoolExecutor(1)      # one video at a time
 jobs: dict[str, dict] = {}
 device = "auto"
 live_running = threading.Lock()
+live_socket: WebSocket | None = None      # the tab that is live now
 
 
 @app.middleware("http")
@@ -111,15 +112,23 @@ def submit(job_id: str, video: Path) -> None:
 @app.websocket("/api/live")
 async def live_mode(socket: WebSocket):
     """Browser sends blocks (see live.unpack_block) and finally "stop" or "keep"; results come back packed."""
+    global live_socket
     if socket.headers.get("origin") != f"http://{socket.headers.get('host')}":
         return await socket.close(1008)
     await socket.accept()
     if any(j["state"] in ("queued", "running") for j in jobs.values()):
         await socket.send_bytes(live.pack({"error": "A video is still being processed. Try again when it is done."}))
         return await socket.close()
-    if not live_running.acquire(blocking=False):
-        await socket.send_bytes(live.pack({"error": "Live mode is already running in another tab."}))
+    if live_running.locked() and live_socket:     # the newest tab wins, so a forgotten one never blocks it
+        try:
+            await live_socket.send_bytes(live.pack({"error": "Live mode was started in another tab."}))
+            await live_socket.close()
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+    if not await asyncio.to_thread(live_running.acquire, timeout=20):
+        await socket.send_bytes(live.pack({"error": "The previous live session is still closing. Try again in a moment."}))
         return await socket.close()
+    live_socket = socket
     loop, results = asyncio.get_running_loop(), asyncio.Queue()
     job_id, folder = new_folder()
     session, sender, keep = None, None, False
