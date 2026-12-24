@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mute call</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #121212; --raise: #1f1f1e; --line: #333230; --text: #f2f0ec; --dim: #a19d96; --stop: #f0503c;
+    --face: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--face); }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 24px 40px; }
+  header { display: flex; align-items: center; height: 64px; }
+  h1 { font-size: 24px; font-weight: 700; margin: 0; }
+  button { font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: 2px;
+    padding: 9px 16px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--raise); }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  #join h2 { font-size: clamp(28px, 5vw, 46px); line-height: 1.1; font-weight: 600; margin: 10vh 0 16px; max-width: 18ch; }
+  #join p { color: var(--dim); max-width: 56ch; margin: 0 0 28px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  #stage { position: relative; background: #000; }
+  #remote { display: block; width: 100%; max-height: 62vh; background: #000; }
+  #self { position: absolute; right: 12px; bottom: 12px; width: 22%; max-width: 200px; border: 1px solid var(--line);
+    background: #000; transform: scaleX(-1); }
+  #bar { padding: 14px 0; }
+  #status { color: var(--dim); }
+  .mic-off, .mic-off:hover { background: var(--stop) !important; border-color: var(--stop); color: var(--bg); }
+  h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+  .strip { display: grid; grid-template-columns: 160px minmax(0, 1fr) 70px auto; gap: 20px; align-items: center;
+    border-top: 1px solid var(--line); padding: 10px 0; }
+  .strip:last-child { border-bottom: 1px solid var(--line); }
+  .strip.off .name, .strip.off .percent, .strip.off input { opacity: .32; }
+  .name { font-size: 19px; font-weight: 600; color: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .percent { font-size: 22px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .buttons { display: flex; }
+  .buttons button { width: 72px; height: 46px; padding: 0; }
+  .buttons button + button { margin-left: -1px; }
+  .solo[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--bg); }
+  .mute[aria-pressed=true] { background: var(--stop); border-color: var(--stop); color: var(--bg); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  #empty, footer { color: var(--dim); }
+  footer { font-size: 14px; margin-top: 16px; }
+  @media (max-width: 700px) {
+    .strip { grid-template-columns: minmax(0, 1fr) auto; }
+    .strip input { grid-column: 1 / -1; grid-row: 2; }
+    .buttons { grid-column: 1 / -1; } .buttons button { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Mute</h1></header>
+
+  <section id="join">
+    <h2>You are invited to a Mute call</h2>
+    <p>You will see and hear the other side through Mute. Everyone whose mouth is visible gets a fader, so you can mute any person
+      yourself. Your browser asks for your camera and microphone, so they can see and hear you too.</p>
+    <div class="row">
+      <button id="join-camera" class="primary">Join with camera and microphone</button>
+      <button id="join-watch">Only watch and listen</button>
+    </div>
+    <p class="error" id="join-error" role="alert" hidden style="color: var(--stop); margin-top: 20px"></p>
+  </section>
+
+  <section id="call" hidden>
+    <div id="stage"><video id="remote" playsinline autoplay></video><video id="self" playsinline autoplay muted hidden></video></div>
+    <div id="bar" class="row">
+      <button id="mic">Turn my microphone off</button>
+      <button id="leave">Leave</button>
+      <span id="status" role="status">Connecting…</span>
+    </div>
+    <h3>Mute mixer</h3>
+    <p id="empty">The faders appear when Mute finds faces on the other side.</p>
+    <div id="strips"></div>
+    <footer>Picture and sound arrive about 1 second late, because Mute separates the voices first. Your faders only change what you hear.</footer>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const token = location.pathname.split('/').pop();
+let mine = null, socket = null, peer = null, channel = null, chain = Promise.resolve(), people = [], left = false;
+
+$('join-camera').onclick = () => join(true);
+$('join-watch').onclick = () => join(false);
+$('leave').onclick = () => {
+  left = true;
+  socket?.close(); closePeer();
+  mine?.getTracks().forEach((t) => t.stop());
+  $('status').textContent = 'You left the call. Reload the page to join again.';
+  $('mic').disabled = $('leave').disabled = true;
+};
+$('mic').onclick = () => {
+  const track = mine?.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $('mic').textContent = track.enabled ? 'Turn my microphone off' : 'Microphone is off';
+  $('mic').classList.toggle('mic-off', !track.enabled);
+};
+
+async function join(withCamera) {
+  $('join-error').hidden = true;
+  if (withCamera) {
+    try {
+      // Echo cancellation is on (the browser default), so the speakers do not come back through the microphone.
+      mine = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: { ideal: 640 }, height: { ideal: 480 } } });
+    } catch (e) {
+      try { mine = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+        $('join-error').textContent = 'Camera and microphone could not be used (' + (e.message || e.name) + '). You can still only watch and listen.';
+        $('join-error').hidden = false;
+        return;
+      }
+    }
+  }
+  $('join').hidden = true;
+  $('call').hidden = false;
+  $('mic').disabled = !mine?.getAudioTracks().length;
+  if (mine?.getVideoTracks().length) { $('self').srcObject = mine; $('self').hidden = false; }
+  connect();
+}
+
+function connect() {
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/call/${token}?role=guest`);
+  socket.onmessage = (e) => { const m = JSON.parse(e.data); chain = chain.then(() => handle(m)).catch((err) => status('Something went wrong: ' + (err.message || err))); };
+  socket.onclose = () => { if (!left) { closePeer(); status('The invite link has ended.'); } };
+}
+function status(text) { $('status').textContent = text; }
+function send(message) { if (socket?.readyState === 1) socket.send(JSON.stringify(message)); }
+
+async function handle(message) {
+  if (message.type === 'peer') {
+    if (!message.present) { closePeer(); status('Waiting for the other person to go live in Mute…'); }
+    else status('Connecting…');
+  } else if (message.type === 'offer') {
+    closePeer();
+    peer = new RTCPeerConnection(ICE);
+    peer.onicecandidate = (e) => { if (e.candidate) send({ type: 'ice', candidate: e.candidate }); };
+    peer.ontrack = (e) => {
+      $('remote').srcObject = e.streams[0] || new MediaStream([e.track]);
+      $('remote').play().catch(() => status('Press anywhere on the page to hear the sound.'));
+    };
+    peer.ondatachannel = (e) => { channel = e.channel; channel.onmessage = (m) => receive(m.data); };
+    peer.onconnectionstatechange = () => {
+      const state = peer?.connectionState;
+      if (state === 'connected') status('Connected. Mute any person with the buttons below.');
+      if (state === 'failed') status('The connection failed. Your networks may block direct calls. Try both on the same Wi-Fi.');
+      if (state === 'disconnected') status('The connection is unstable…');
+    };
+    await peer.setRemoteDescription(message.sdp);
+    for (const track of mine?.getTracks() || []) peer.addTrack(track, mine);
+    await peer.setLocalDescription(await peer.createAnswer());
+    send({ type: 'answer', sdp: peer.localDescription });
+  } else if (message.type === 'ice' && peer && message.candidate) {
+    await peer.addIceCandidate(message.candidate).catch(() => {});
+  } else if (message.type === 'replaced') {
+    left = true;
+    status('This call was opened in another tab or by someone else with the same link.');
+  }
+}
+addEventListener('click', () => { if ($('remote').paused && $('remote').srcObject) $('remote').play().catch(() => {}); });
+
+function closePeer() {
+  channel = null;
+  peer?.close(); peer = null;
+  $('remote').srcObject = null;
+}
+
+// ---------- the guest's own faders ----------
+function receive(text) {
+  let message;
+  try { message = JSON.parse(text); } catch { return; }
+  if (message.type !== 'people' || !Array.isArray(message.people)) return;
+  const before = new Map(people.map((p) => [p.id, p]));
+  people = message.people.filter((p) => Number.isInteger(p.id)).slice(0, 8).map((p) => {
+    const kept = before.get(p.id) || { id: p.id, volume: 1, solo: false, mute: false };
+    kept.name = String(p.name || `Person ${p.id}`).slice(0, 30);
+    kept.color = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#f2f0ec';
+    return kept;
+  });
+  const same = people.length === before.size && people.every((p) => before.has(p.id) && p.el);
+  if (!same) $('strips').replaceChildren(...people.map(strip));
+  $('empty').hidden = people.length > 0;
+  draw();
+  sendSettings();
+}
+
+function strip(p) {
+  const el = p.el ||= document.createElement('div');
+  el.className = 'strip';
+  el.innerHTML = `<span class="name"></span><input type="range" min="0" max="200" step="1">
+    <span class="percent"></span><div class="buttons"><button class="solo">Solo</button><button class="mute">Mute</button></div>`;
+  const q = (s) => el.querySelector(s);
+  q('input').value = p.volume * 100;
+  q('input').oninput = (e) => { p.volume = e.target.value / 100; draw(); sendSettings(); };
+  q('.solo').onclick = () => { p.solo = !p.solo; draw(); sendSettings(); };
+  q('.mute').onclick = () => { p.mute = !p.mute; draw(); sendSettings(); };
+  return el;
+}
+function draw() {
+  const solo = people.some((p) => p.solo);
+  for (const p of people) {
+    const q = (s) => p.el.querySelector(s);
+    p.el.style.setProperty('--c', p.color);
+    p.el.classList.toggle('off', p.mute || (solo && !p.solo) || p.volume === 0);
+    q('.name').textContent = p.name;
+    q('.percent').textContent = Math.round(p.volume * 100) + '%';
+    q('input').setAttribute('aria-label', `Volume of ${p.name}`);
+    q('.solo').setAttribute('aria-pressed', p.solo);
+    q('.mute').setAttribute('aria-pressed', p.mute);
+  }
+}
+function sendSettings() {
+  if (channel?.readyState !== 'open') return;
+  channel.send(JSON.stringify({ type: 'settings', people: people.map(({ id, volume, solo, mute }) => ({ id, volume, solo, mute })) }));
+}
+</script>
+</body>
+</html>

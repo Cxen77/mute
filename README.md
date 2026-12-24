@@ -20,6 +20,8 @@ your own computer: no cloud, no account, no API key.
 - **One fader per person:** 0 to 200% volume, Solo and Mute, for up to 4 people.
 - **Recorded videos:** play the new mix with the picture, save each voice, or export the mix as WAV.
 - **Live mode:** the same faders for your camera, or for a meeting that is open in a browser tab.
+- **Record and watch back:** record what live mode plays, with the mutes, and watch it right away.
+- **Invite someone:** send a link, talk with that person, and they mute the people on your camera themselves.
 - **Lip sync correction:** finds out by itself when picture and sound are apart, up to 320 ms.
 - **Private:** after the models are downloaded once, no internet is needed.
 - **CPU or NVIDIA graphics card:** chosen automatically. Live mode needs the graphics card.
@@ -72,7 +74,18 @@ Use Chrome or Edge.
 
 - **Go live with meeting tab:** join the meeting in a browser tab, for example Google Meet or Zoom in the browser. Press the button, pick that tab,
   and turn on "Also share tab audio".
-- **Go live with camera:** for people in front of your camera. Use headphones, otherwise the microphone hears the result again.
+- **Go live with camera:** for people in front of your camera. Echo removal is on, so the microphone does not pick up what your
+  speakers play (Mute's result, your guest, other browser tabs). Headphones still give the cleanest sound, and sound from apps
+  outside the browser may still come through.
+
+**Record:** press Record while live, and Stop recording when you are done. The video appears below the mixer: the picture with the
+boxes and exactly the sound you heard, with muted people left out. Save video stores it as a WebM file.
+
+**Invite someone:** press Invite someone while live, and send the link. The other person opens it in Chrome or Edge, presses "Visit Site"
+on ngrok's notice once, and joins with camera and microphone. You hear and see each other. They see your camera with a fader for every
+person, and their faders only change what they hear. This needs [ngrok](https://ngrok.com) once: `winget install ngrok.ngrok`, then
+`ngrok config add-authtoken <your token>` from your free ngrok account. The link opens only the call page, nothing else of Mute.
+**End link** closes it. Without a TURN server, calls between some networks (often mobile data) cannot connect; the same Wi-Fi always works.
 
 ![Live mode with a test clip playing as the camera. Person 3 is muted.](docs/live.png)
 
@@ -145,7 +158,7 @@ two people in one room, and live sessions longer than about 75 seconds. All test
 
 | Path | Content |
 |---|---|
-| `app.py`, `static/` | Local web server and the mixer page |
+| `app.py`, `static/` | Local web server, the mixer page and the guest call page (`call.html`) |
 | `mute/` | Tracking, mouth crops, separation, lip sync, live mode, mixing |
 | `tests/` | Unit tests, test clip builder, scoring, live test |
 | `research/`, `RESEARCH.md` | Experiments, their raw results, and the log |
