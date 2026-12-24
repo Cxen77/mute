@@ -96,8 +96,22 @@
   .fader::before { content: ""; position: absolute; left: calc(50% - .5px); top: 5px; bottom: 5px; width: 1px; background: #6a6761; }
   .fader input { position: relative; display: block; }
   footer { color: var(--dim); font-size: 14px; padding-block: 18px 40px; }
+  #live-record.recording, #live-record.recording:hover { background: var(--stop); border-color: var(--stop); color: var(--bg); }
+  #invite, #review { max-width: 1240px; margin-inline: auto; padding: 0 28px 16px; }
+  #invite .row, #review .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  #invite-link { flex: 1; min-width: 260px; font: inherit; font-size: 14px; color: var(--text); background: var(--raise);
+    border: 1px solid var(--line); border-radius: 2px; padding: 9px 12px; }
+  #invite-status { color: var(--dim); margin: 10px 0 0; }
+  #guest-box { margin-top: 12px; }
+  #guest-video { width: 240px; max-width: 100%; aspect-ratio: 4 / 3; background: #000; object-fit: cover; display: block; }
+  #guest-box span { color: var(--dim); font-size: 14px; }
+  #review { border-top: 1px solid var(--line); padding-top: 20px; }
+  #review h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  #review video { display: block; width: 100%; max-height: 60vh; background: #000; margin-bottom: 12px; }
+  #review a { color: var(--text); border: 1px solid var(--line); border-radius: 2px; padding: 9px 16px; text-decoration: none; }
+  #review p { color: var(--dim); margin: 12px 0 0; font-size: 14px; }
   @media (max-width: 760px) {
-    header, #open, #progress, #transport, #live-bar, .bar-title, #strips, footer, #mix-error { padding-inline: 16px; }
+    header, #open, #progress, #transport, #live-bar, .bar-title, #strips, footer, #mix-error, #invite, #review { padding-inline: 16px; }
     .strip { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; column-gap: 16px; }
     .lane { grid-column: 1 / -1; grid-row: 2; }
     .buttons { grid-column: 1 / -1; }
@@ -147,12 +161,30 @@
     <div id="live-bar" hidden>
       <button id="live-stop" class="primary">Stop</button>
       <button id="live-keep">Stop and open in mixer</button>
+      <button id="live-record" aria-pressed="false">Record</button>
+      <button id="live-invite">Invite someone</button>
       <span id="live-status" role="status"></span>
+    </div>
+    <div id="invite" hidden>
+      <div class="row">
+        <input id="invite-link" readonly aria-label="Invite link" placeholder="Making the link…">
+        <button id="invite-copy">Copy link</button>
+        <button id="invite-end">End link</button>
+      </div>
+      <p id="invite-status" role="status"></p>
+      <div id="guest-box" hidden><video id="guest-video" playsinline autoplay></video><span>Your guest</span></div>
     </div>
     <div class="bar-title"><h2>Mute mixer</h2><span id="readout"></span><button id="export">Export mix WAV</button></div>
     <div id="strips"></div>
     <p class="error" id="mix-error" role="alert" hidden></p>
     <footer id="info"></footer>
+  </section>
+
+  <section id="review" hidden>
+    <h2>Your recording</h2>
+    <video id="review-video" controls playsinline></video>
+    <div class="row"><a id="review-save" href="#" download>Save video</a><button id="review-close">Close</button></div>
+    <p>This is exactly what Mute played: the picture with the boxes, and only the voices that were not muted.</p>
   </section>
 </main>
 
@@ -246,13 +278,14 @@ function softClip(x) {
   const a = Math.abs(x);
   return a <= KNEE ? x : Math.sign(x) * (KNEE + (1 - KNEE) * Math.tanh((a - KNEE) / (1 - KNEE)));
 }
-function buildOutput(ctx) {
+function buildOutput(ctx, target = ctx.destination) {
   // A WaveShaper only accepts -1..1, so the sum is scaled down first and the curve covers +-CLIP_RANGE.
   const curve = new Float32Array(65537);
   for (let i = 0; i < curve.length; i++) curve[i] = softClip((i / 32768 - 1) * CLIP_RANGE);
   const scale = new GainNode(ctx, { gain: 1 / CLIP_RANGE });
   const shaper = new WaveShaperNode(ctx, { curve });
-  scale.connect(shaper).connect(ctx.destination);
+  scale.connect(shaper).connect(target);
+  scale.shaper = shaper;           // live mode also records what the speakers get
   return scale;
 }
 function buildGraph(ctx, buffers, gains) {
@@ -373,6 +406,7 @@ function update() {
   const names = (key) => people.filter((p) => p[key]).map((p) => p.name).join(', ');
   const solo = names('solo'), mute = names('mute');
   $('readout').textContent = solo ? 'Solo → ' + solo : mute ? 'Muted → ' + mute : 'All voices';
+  if (live) sendPeople(live);
 }
 
 $('export').onclick = async () => {
@@ -431,11 +465,16 @@ function frame() {
   $('seek').style.setProperty('--fill', t / duration() * 100 + '%');
   for (const p of people) if (p.paint && p.painted !== t) { p.paint(t / duration()); p.painted = t; }
   const index = Math.min(result.frames - 1, Math.floor(t * result.fps));
-  drawBoxes(result.width, result.height, gains, (p) => p.boxes[index]);
+  drawBoxes(fitOverlay(), result.width, result.height, gains, (p) => p.boxes[index]);
 }
-function drawBoxes(width, height, gains, boxOf, picture) {
+function fitOverlay() {
   const c = $('overlay'), dpr = devicePixelRatio;
   if (c.width !== c.clientWidth * dpr || c.height !== c.clientHeight * dpr) { c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; }
+  return c;
+}
+function drawBoxes(c, width, height, gains, boxOf, picture) {
+  // The page canvas is sized in screen pixels; the canvas sent to a guest has a fixed size.
+  const dpr = c === $('overlay') ? devicePixelRatio : Math.max(1, c.width / 800);
   const g = c.getContext('2d'), s = Math.min(c.width / width, c.height / height);
   const dx = (c.width - width * s) / 2, dy = (c.height - height * s) / 2;
   g.clearRect(0, 0, c.width, c.height);
@@ -487,9 +526,13 @@ onmessage = async ({ data: { sound, picture } }) => {
 };
 let waiting = Promise.resolve();`;
 const PLAIN = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+// The microphone would also hear what the speakers play (Mute's own result, a guest, other tabs) and send it
+// round again as an echo. The browser's echo cancellation removes that. Noise suppression stays off: it would
+// also remove parts of the voices that FALCON needs.
+const MICROPHONE = { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
 
 $('live-camera').onclick = () => goLive(() => navigator.mediaDevices.getUserMedia({
-  video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: PLAIN }), 'camera');
+  video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: MICROPHONE }), 'camera');
 $('live-tab').onclick = () => goLive(() => navigator.mediaDevices.getDisplayMedia({
   video: { displaySurface: 'browser', frameRate: { ideal: 30 } }, audio: { ...PLAIN, suppressLocalAudioPlayback: true },
   selfBrowserSurface: 'exclude' }), 'tab');
@@ -516,13 +559,20 @@ async function goLive(getStream, source) {
   const video = Object.assign(document.createElement('video'), { srcObject: stream, muted: true, playsInline: true });
   await video.play();
   const session = live = { stream, source, video, output: buildOutput(ctx), next: 0, pictures: new Map(), boxes: new Map(),
-    faders: new Map(), base: null, header: null, sending: Promise.resolve(), slack: [], ready: false, delay: 0 };
+    faders: new Map(), base: null, header: null, sending: Promise.resolve(), slack: [], ready: false, delay: 0,
+    recorded: ctx.createMediaStreamDestination(), guestSound: ctx.createMediaStreamDestination(), guestMix: new Map(),
+    callChain: Promise.resolve() };
+  session.output.shaper.connect(session.recorded);
+  session.guestOutput = buildOutput(ctx, session.guestSound);    // the guest has own faders, so an own mix
   $('strips').replaceChildren();
   $('mix-error').hidden = true;
   $('live-status').textContent = 'Getting ready';
   $('live-keep').disabled = true;
+  $('live-record').disabled = true;
+  $('live-invite').disabled = false;
+  $('invite').hidden = true;
   $('readout').textContent = '';
-  $('info').textContent = (source === 'camera' ? 'Use headphones, otherwise the microphone hears the result again. ' : '')
+  $('info').textContent = (source === 'camera' ? 'Echo removal is on, so you can use speakers. Headphones still sound best. ' : '')
     + 'Only people whose mouth is visible can be heard. The first 5 minutes are kept for the mixer until Mute restarts.';
   $('stage').style.setProperty('--ratio', video.videoHeight / video.videoWidth);
   show('mixer');
@@ -577,7 +627,10 @@ function receive(session, data) {
   if (header.job) return openRecording(session, header.job);
   if (live !== session) return;
   if (header.error) return leaveLive(header.error);
-  if (header.ready) { session.ready = true; $('live-keep').disabled = false; $('live-status').textContent = 'Looking for faces'; return; }
+  if (header.ready) {
+    session.ready = true; $('live-keep').disabled = $('live-record').disabled = false;
+    $('live-status').textContent = 'Looking for faces'; return;
+  }
   const sound = new Float32Array(data, 4 + size), samples = header.count * BLOCK;
   session.header = header;
   for (const [k, boxes] of header.boxes) session.boxes.set(k, boxes);
@@ -600,7 +653,7 @@ function receive(session, data) {
     const buffer = new AudioBuffer({ length: samples, sampleRate: RATE });
     buffer.copyToChannel(voice, 0);
     const s = new AudioBufferSourceNode(ctx, { buffer });
-    s.connect(p.node); s.start(at);
+    s.connect(p.node); s.connect(p.guestNode); s.start(at);
     for (let f = 0; f < header.count; f++) {
       let top = 0;
       for (let j = f * BLOCK; j < (f + 1) * BLOCK; j++) top = Math.max(top, Math.abs(voice[j]));
@@ -615,8 +668,9 @@ function syncStrips(session, slots) {
     let p = session.faders.get(slot);                         // someone who comes back keeps their settings
     if (!p) {
       p = { id: slot, name: `Person ${slot}`, color: COLORS[slot - 1], volume: 1, solo: false, mute: false, levels: new Map(),
-        node: new GainNode(ctx, { gain: 0 }) };
+        node: new GainNode(ctx, { gain: 0 }), guestNode: new GainNode(ctx, { gain: 1 }) };
       p.node.connect(session.output);
+      p.guestNode.connect(session.guestOutput);
       strip(p);
       session.faders.set(slot, p);
     }
@@ -627,13 +681,17 @@ function syncStrips(session, slots) {
   for (const p of session.faders.values()) if (!people.includes(p)) p.solo = false;
   $('strips').replaceChildren(...people.map((p) => p.el));
   update();
+  applyGuestMix(session);
 }
 
 function drawLive() {
   const { header, pictures, boxes } = live;
   if (live.base === null) {
     const newest = pictures.get(live.next - 1);
-    if (newest) drawBoxes(newest.width, newest.height, [], () => null, newest);
+    if (newest) {
+      drawBoxes(fitOverlay(), newest.width, newest.height, [], () => null, newest);
+      if (live.peer) drawBoxes(fitGuestCanvas(live, newest), newest.width, newest.height, [], () => null, newest);
+    }
     for (const [k, p] of pictures) if (k < live.next - 50) { p.close(); pictures.delete(k); }
     return;
   }
@@ -641,7 +699,11 @@ function drawLive() {
   let k = shown;
   while (!pictures.has(k) && k > shown - 25) k--;
   const picture = pictures.get(k), gains = currentGains();
-  if (picture) drawBoxes(picture.width, picture.height, gains, (p) => boxes.get(k)?.[p.id], picture);
+  if (picture) {
+    drawBoxes(fitOverlay(), picture.width, picture.height, gains, (p) => boxes.get(k)?.[p.id], picture);
+    // The guest sees the same picture, with boxes dimmed by the guest's own faders.
+    if (live.peer) drawBoxes(fitGuestCanvas(live, picture), picture.width, picture.height, guestGains(live), (p) => boxes.get(k)?.[p.id], picture);
+  }
   for (const [i, p] of pictures) if (i < k) { p.close(); pictures.delete(i); }
   for (const i of boxes.keys()) if (i < k) boxes.delete(i);
   for (const p of people) {
@@ -662,13 +724,17 @@ function drawLive() {
     $('live-status').textContent = !people.length ? 'Looking for faces'
       : `Live, ${live.delay.toFixed(1)} s behind. ` + (header.synced ? `Lips and sound matched (${header.offset * 40} ms).` : 'Matching lips and sound.')
         + (header.skipped ? ` ${header.skipped} pieces skipped, the computer is too slow.` : '');
+    if (live.recorder) $('live-status').textContent = `Recording ${clock((performance.now() - live.recordStart) / 1000).replace(/\.\d$/, '')}. `
+      + $('live-status').textContent;
   }
 }
 
 function closeLive(session) {
+  stopRecording(session);          // before the sound is cut off, so the end of the recording is kept
+  leaveCall(session);
   live = null;
   session.stream.getTracks().forEach((t) => t.stop());
-  session.input?.disconnect(); session.output.disconnect();
+  session.input?.disconnect(); session.output.disconnect(); session.guestOutput.disconnect();
   session.pictures.forEach((p) => p.close());
   session.newest?.close(); session.newest = null;
   people = []; nodes = [];
@@ -690,6 +756,201 @@ async function endLive(how) {
 async function openRecording(session, id) {
   session.opened = true;
   try { await finishJob(id); } catch (e) { fail(String(e.message || e)); }
+}
+
+// ---------- record what Mute plays, then watch it ----------
+$('live-record').onclick = () => { if (live) live.recorder ? stopRecording(live) : startRecording(live); };
+$('review-close').onclick = () => { $('review').hidden = true; $('review-video').pause(); };
+
+function startRecording(session) {
+  const picture = $('overlay').captureStream(25);
+  const stream = new MediaStream([...picture.getVideoTracks(), ...session.recorded.stream.getAudioTracks()]);
+  const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+  const recorder = session.recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4_000_000 });
+  const parts = [];
+  recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  recorder.onstop = () => {
+    picture.getTracks().forEach((t) => t.stop());
+    if (parts.length) showRecording(new Blob(parts, { type: recorder.mimeType }));
+  };
+  recorder.start(1000);
+  session.recordStart = performance.now();
+  $('live-record').textContent = 'Stop recording';
+  $('live-record').classList.add('recording');
+  $('live-record').setAttribute('aria-pressed', 'true');
+}
+function stopRecording(session) {
+  if (!session.recorder) return;
+  session.recorder.stop();
+  session.recorder = null;
+  $('live-record').textContent = 'Record';
+  $('live-record').classList.remove('recording');
+  $('live-record').setAttribute('aria-pressed', 'false');
+}
+function showRecording(blob) {
+  const video = $('review-video'), old = video.src;
+  const url = URL.createObjectURL(blob);
+  video.src = url;
+  if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+  // Recorded WebM files do not say how long they are, so the player could not seek. Asking for the end finds it.
+  video.onloadedmetadata = () => {
+    if (video.duration !== Infinity) return;
+    video.currentTime = 1e9;
+    video.ontimeupdate = () => { video.ontimeupdate = null; video.currentTime = 0; };
+  };
+  const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-');
+  Object.assign($('review-save'), { href: url, download: `Mute recording ${stamp}.webm` });
+  $('review').hidden = false;
+  $('review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------- invite someone: they see and hear the live result, and mute people themselves ----------
+// The Mute server only passes the set-up messages; picture and sound go straight between the two browsers.
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+$('live-invite').onclick = () => { if (live) invite(live); };
+$('invite-copy').onclick = async () => {
+  const link = $('invite-link').value;
+  if (!link) return;
+  try { await navigator.clipboard.writeText(link); } catch { $('invite-link').select(); document.execCommand('copy'); }
+  $('invite-copy').textContent = 'Copied';
+  setTimeout(() => { $('invite-copy').textContent = 'Copy link'; }, 1500);
+};
+$('invite-end').onclick = async () => {
+  if (live) leaveCall(live);
+  $('invite').hidden = true;
+  $('live-invite').disabled = !live;
+  await fetch('/api/share', { method: 'DELETE' }).catch(() => {});
+};
+
+async function invite(session) {
+  $('live-invite').disabled = true;
+  $('invite').hidden = false;
+  $('invite-link').value = '';
+  $('invite-status').textContent = 'Making a secure link with ngrok…';
+  try {
+    const reply = await fetch('/api/share', { method: 'POST' });
+    const data = await reply.json();
+    if (!reply.ok) throw new Error(data.detail);
+    if (live !== session) return;
+    $('invite-link').value = data.link;
+    $('invite-status').textContent = 'Send this link to the other person. Waiting for them to open it.';
+    const socket = session.call = new WebSocket(`ws://${location.host}/api/call/${data.token}?role=host`);
+    socket.onmessage = (e) => onCallMessage(session, JSON.parse(e.data));
+    socket.onclose = () => {
+      if (live !== session || session.call !== socket) return;
+      closePeer(session);
+      session.call = null;
+      $('live-invite').disabled = false;
+      $('invite-status').textContent = 'The invite link has ended. Press Invite someone to make a new one.';
+    };
+  } catch (e) {
+    $('invite-status').textContent = e instanceof TypeError ? 'The Mute server is not answering.' : e.message;
+    $('live-invite').disabled = false;
+  }
+}
+
+function onCallMessage(session, message) {
+  session.callChain = session.callChain.then(async () => {
+    if (live !== session) return;
+    if (message.type === 'peer') {
+      if (message.present) await callGuest(session);
+      else {
+        $('invite-status').textContent = session.peer ? 'Your guest left. The link still works if they want to come back.'
+          : 'Send this link to the other person. Waiting for them to open it.';
+        closePeer(session);
+      }
+    } else if (message.type === 'answer' && session.peer) {
+      await session.peer.setRemoteDescription(message.sdp);
+    } else if (message.type === 'ice' && session.peer && message.candidate) {
+      await session.peer.addIceCandidate(message.candidate).catch(() => {});
+    } else if (message.type === 'replaced') {
+      $('invite-status').textContent = 'The call was taken over by another Mute tab.';
+    }
+  }).catch((e) => { $('invite-status').textContent = 'The call could not be set up: ' + (e.message || e); });
+}
+
+async function callGuest(session) {
+  closePeer(session);
+  $('invite-status').textContent = 'Your guest opened the link. Connecting…';
+  const peer = session.peer = new RTCPeerConnection(ICE);
+  session.guestCanvas ??= document.createElement('canvas');
+  if (!session.guestStream) {
+    const picture = session.guestCanvas.captureStream(25);
+    session.guestStream = new MediaStream([...picture.getVideoTracks(), ...session.guestSound.stream.getAudioTracks()]);
+  }
+  fitGuestCanvas(session, session.pictures.get(session.next - 1) || { width: 1280, height: 720 });
+  for (const track of session.guestStream.getTracks()) peer.addTrack(track, session.guestStream);
+  const channel = session.channel = peer.createDataChannel('mixer');
+  channel.onopen = () => sendPeople(session);
+  channel.onmessage = (e) => guestSettings(session, e.data);
+  peer.onicecandidate = (e) => { if (e.candidate) signal(session, { type: 'ice', candidate: e.candidate }); };
+  peer.ontrack = (e) => {
+    const video = $('guest-video');
+    video.srcObject = e.streams[0] || new MediaStream([e.track]);
+    video.play().catch(() => {});
+    $('guest-box').hidden = false;
+  };
+  peer.onconnectionstatechange = () => {
+    if (session.peer !== peer) return;
+    const state = peer.connectionState;
+    $('invite-status').textContent = state === 'connected' ? 'Your guest is connected. They hear the voices with their own faders.'
+      : state === 'failed' ? 'The connection failed. Your networks may block direct calls. Try both on the same Wi-Fi.'
+      : state === 'disconnected' ? 'The connection is unstable…' : $('invite-status').textContent;
+  };
+  await peer.setLocalDescription(await peer.createOffer());
+  signal(session, { type: 'offer', sdp: peer.localDescription });
+}
+
+function signal(session, message) {
+  if (session.call?.readyState === 1) session.call.send(JSON.stringify(message));
+}
+function fitGuestCanvas(session, picture) {
+  const c = session.guestCanvas, scale = Math.min(1, 960 / picture.width);
+  const w = Math.round(picture.width * scale / 2) * 2, h = Math.round(picture.height * scale / 2) * 2;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return c;
+}
+function closePeer(session) {
+  session.channel?.close(); session.channel = null;
+  session.peer?.close(); session.peer = null;
+  session.guestMix.clear();
+  applyGuestMix(session);
+  $('guest-video').srcObject = null;
+  $('guest-box').hidden = true;
+}
+function leaveCall(session) {
+  closePeer(session);
+  const socket = session.call;
+  session.call = null;
+  socket?.close();
+  session.guestStream?.getVideoTracks().forEach((t) => t.stop());
+  session.guestStream = null;
+}
+
+function sendPeople(session) {
+  if (session.channel?.readyState !== 'open') return;
+  session.channel.send(JSON.stringify({ type: 'people', people: people.map(({ id, name, color }) => ({ id, name, color })) }));
+}
+function guestSettings(session, text) {
+  let message;
+  try { message = JSON.parse(text); } catch { return; }
+  if (message?.type !== 'settings' || !Array.isArray(message.people)) return;
+  session.guestMix.clear();
+  for (const p of message.people.slice(0, 8)) {
+    if (!Number.isInteger(p?.id)) continue;
+    session.guestMix.set(p.id, { volume: Math.max(0, Math.min(2, Number(p.volume) || 0)), solo: p.solo === true, mute: p.mute === true });
+  }
+  applyGuestMix(session);
+}
+function guestGains(session) {
+  const of = (p) => session.guestMix.get(p.id) || { volume: 1, solo: false, mute: false };
+  const solo = people.some((p) => of(p).solo);
+  return people.map((p) => { const s = of(p); return s.mute || (solo && !s.solo) ? 0 : s.volume; });
+}
+function applyGuestMix(session) {
+  if (live !== session) return;
+  const gains = guestGains(session);
+  people.forEach((p, i) => p.guestNode.gain.setTargetAtTime(gains[i], ctx.currentTime, 0.01));
 }
 frame();
 </script>

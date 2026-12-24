@@ -1,17 +1,21 @@
 """Mute: local web server. Run `python app.py`, then open http://127.0.0.1:8000
 
-Everything stays on this computer. The server only listens on 127.0.0.1.
+Everything stays on this computer. The server only listens on 127.0.0.1. Only when you press
+"Invite someone" in live mode, ngrok makes one secret https link that opens the call page, and nothing else.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import atexit
 from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 from pathlib import Path
 import re
+import secrets
 import shutil
+import subprocess
 import threading
 import time
 import traceback
@@ -23,7 +27,6 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 import numpy as np
 from pydantic import BaseModel, Field
 import soundfile as sf
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 from mute import live, mix, pipeline
@@ -35,21 +38,47 @@ JOBS_DIR = WORKSPACE / "jobs"
 VIDEO_TYPES = {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi", ".mpg"}
 FILES = re.compile(r"preview\.mp4|thumbnail\.jpg|mix\.wav|person[1-4]\.wav")
 
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+CALL_PAGE = re.compile(r"/call/([\w-]+)")
+
 app = FastAPI(title="Mute", docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 worker = ThreadPoolExecutor(1)      # one video at a time
 jobs: dict[str, dict] = {}
 device = "auto"
+port = 8000
 live_running = threading.Lock()
 live_socket: WebSocket | None = None      # the tab that is live now
+share: dict = {"process": None, "url": None, "host": None, "token": None}   # the ngrok link, if any
+call_sockets: dict[str, WebSocket | None] = {"host": None, "guest": None}
+
+
+def host_name(headers) -> str:
+    return (headers.get("host") or "").rsplit(":", 1)[0].lower()
+
+
+def is_owner(headers) -> bool:
+    """The person at this computer. Anything that came through ngrok carries X-Forwarded-For."""
+    return host_name(headers) in LOCAL_HOSTS and "x-forwarded-for" not in headers
+
+
+def is_guest_host(headers) -> bool:
+    return bool(share["host"]) and host_name(headers) == share["host"]
+
+
+def same_origin(headers) -> bool:
+    origin, host = headers.get("origin"), headers.get("host")
+    return origin in (f"http://{host}", f"https://{host}")
 
 
 @app.middleware("http")
-async def same_origin_only(request: Request, call_next):
-    """Other websites open in the browser must not be able to start jobs here."""
-    origin = request.headers.get("origin")
-    if origin and origin != f"http://{request.headers.get('host')}":
+async def guard(request: Request, call_next):
+    """Other websites must not be able to start jobs here, and the shared link opens only the call page."""
+    if request.headers.get("origin") and not same_origin(request.headers):
         return JSONResponse({"detail": "Cross-site request refused"}, 403)
+    if not is_owner(request.headers):
+        page = CALL_PAGE.fullmatch(request.url.path)
+        if not (is_guest_host(request.headers) and page and secrets.compare_digest(page[1], share["token"] or "")):
+            return JSONResponse({"detail": "Not found"}, 404)
     return await call_next(request)
 
 
@@ -113,7 +142,7 @@ def submit(job_id: str, video: Path) -> None:
 async def live_mode(socket: WebSocket):
     """Browser sends blocks (see live.unpack_block) and finally "stop" or "keep"; results come back packed."""
     global live_socket
-    if socket.headers.get("origin") != f"http://{socket.headers.get('host')}":
+    if not is_owner(socket.headers) or socket.headers.get("origin") != f"http://{socket.headers.get('host')}":
         return await socket.close(1008)
     await socket.accept()
     if any(j["state"] in ("queued", "running") for j in jobs.values()):
@@ -228,14 +257,126 @@ def index():
     return FileResponse(ROOT / "static" / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+# ---------- call: one guest opens the secret link, sees and hears the live result, and has own faders ----------
+def start_tunnel() -> None:
+    """Starts ngrok and waits for its https address."""
+    exe = shutil.which("ngrok")
+    if not exe:
+        raise HTTPException(503, "ngrok is not installed. Install it (winget install ngrok.ngrok), "
+                                 "sign in once with: ngrok config add-authtoken <your token>, then try again.")
+    process = subprocess.Popen([exe, "http", f"127.0.0.1:{port}", "--log", "stdout", "--log-format", "json"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    found: dict = {}
+
+    def read() -> None:
+        for line in process.stdout:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("url", "").startswith("https://"):
+                found["url"] = entry["url"]
+            elif entry.get("lvl") in ("eror", "crit") and "error" not in found:
+                found["error"] = entry.get("err") or entry.get("msg")
+
+    threading.Thread(target=read, daemon=True).start()
+    deadline = time.time() + 20
+    while time.time() < deadline and "url" not in found and process.poll() is None:
+        time.sleep(0.1)
+    if "url" not in found:
+        process.kill()
+        detail = found.get("error") or "ngrok did not answer in time"
+        raise HTTPException(502, f"The invite link could not be made: {detail}. If ngrok runs somewhere else already, close it.")
+    share.update(process=process, url=found["url"], host=found["url"].split("//", 1)[1].lower(),
+                 token=secrets.token_urlsafe(12))
+
+
+def stop_tunnel() -> None:
+    if share["process"] and share["process"].poll() is None:
+        share["process"].kill()
+    share.update(process=None, url=None, host=None, token=None)
+
+
+atexit.register(stop_tunnel)
+
+
+@app.post("/api/share")
+def make_link():
+    if not (share["process"] and share["process"].poll() is None):
+        stop_tunnel()
+        start_tunnel()
+    return {"link": f"{share['url']}/call/{share['token']}", "token": share["token"]}
+
+
+@app.delete("/api/share")
+async def end_link():
+    for role, other in list(call_sockets.items()):
+        if other:
+            call_sockets[role] = None
+            try:
+                await other.close()
+            except RuntimeError:
+                pass
+    stop_tunnel()
+    return {"ok": True}
+
+
+@app.get("/call/{token}")
+def call_page(token: str):
+    if not share["token"] or not secrets.compare_digest(token, share["token"]):
+        raise HTTPException(404, "This invite link has ended.")
+    return FileResponse(ROOT / "static" / "call.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.websocket("/api/call/{token}")
+async def call_relay(socket: WebSocket, token: str, role: str = "guest"):
+    """Passes the WebRTC set-up messages between the host page and the guest page. The call itself is peer to peer."""
+    allowed = is_owner(socket.headers) or is_guest_host(socket.headers)
+    if (role not in call_sockets or (role == "host" and not is_owner(socket.headers)) or not allowed
+            or not same_origin(socket.headers) or not share["token"] or not secrets.compare_digest(token, share["token"])):
+        return await socket.close(1008)
+    await socket.accept()
+    other_role = "guest" if role == "host" else "host"
+    old, call_sockets[role] = call_sockets[role], socket
+    if old:                                   # a newer tab or a second guest replaces the old one
+        try:
+            await old.send_text(json.dumps({"type": "replaced"}))
+            await old.close()
+        except RuntimeError:
+            pass
+
+    async def tell(target: WebSocket | None, message: dict) -> None:
+        if target:
+            try:
+                await target.send_text(json.dumps(message))
+            except RuntimeError:
+                pass
+
+    await tell(socket, {"type": "peer", "present": call_sockets[other_role] is not None})
+    await tell(call_sockets[other_role], {"type": "peer", "present": True})
+    try:
+        while True:
+            text = await socket.receive_text()
+            if len(text) > 200_000:
+                continue
+            await tell(call_sockets[other_role], json.loads(text))
+    except (WebSocketDisconnect, RuntimeError, ValueError):
+        pass
+    finally:
+        if call_sockets[role] is socket:
+            call_sockets[role] = None
+            await tell(call_sockets[other_role], {"type": "peer", "present": False})
+
+
 def main() -> None:
-    global device
+    global device, port
     parser = argparse.ArgumentParser(description="Mute: a volume slider for every person in a video.")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    device = args.device
+    device, port = args.device, args.port
     # Videos from earlier runs cannot be reached any more, and they are private: remove them.
     shutil.rmtree(JOBS_DIR, ignore_errors=True)
     url = f"http://127.0.0.1:{args.port}"
